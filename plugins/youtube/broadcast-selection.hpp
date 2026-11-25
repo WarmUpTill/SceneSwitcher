@@ -17,8 +17,10 @@ class YouTubeConnection;
 struct YouTubeBroadcastInfo {
 	std::string id;
 	std::string title;
+	std::string description;
 	std::string publishedAt;
 	std::string scheduledStartTime;
+	std::string scheduledEndTime;
 	std::string lifeCycleStatus;
 	std::string boundStreamId;
 	bool monitorStreamEnabled = false;

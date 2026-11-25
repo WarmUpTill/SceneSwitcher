@@ -32,9 +32,12 @@ static YouTubeBroadcastInfo parseBroadcast(obs_data_t *item)
 	YouTubeBroadcastInfo info;
 	info.id = obs_data_get_string(item, "id");
 	info.title = obs_data_get_string(snippet, "title");
+	info.description = obs_data_get_string(snippet, "description");
 	info.publishedAt = obs_data_get_string(snippet, "publishedAt");
 	info.scheduledStartTime =
 		obs_data_get_string(snippet, "scheduledStartTime");
+	info.scheduledEndTime =
+		obs_data_get_string(snippet, "scheduledEndTime");
 	info.lifeCycleStatus = obs_data_get_string(status, "lifeCycleStatus");
 	info.boundStreamId =
 		obs_data_get_string(contentDetails, "boundStreamId");
