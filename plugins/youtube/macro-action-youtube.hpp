@@ -38,6 +38,8 @@ public:
 		START_BROADCAST = 10,
 		END_BROADCAST = 20,
 		CREATE_BROADCAST = 30,
+		SET_TITLE = 40,
+		SET_DESCRIPTION = 50,
 	};
 
 	void SetAction(Action);
@@ -114,6 +116,8 @@ private:
 	QComboBox *_actions;
 	YouTubeBroadcastSelection *_broadcast;
 	HelpIcon *_help;
+	QWidget *_titleSettings;
+	QWidget *_descriptionSettings;
 	QWidget *_createSettings;
 	VariableLineEdit *_title;
 	VariableTextEdit *_description;
