@@ -33,6 +33,10 @@ const static std::map<MacroActionYouTube::Action, std::string> actionTypes = {
 	 "AdvSceneSwitcher.action.youtube.type.endBroadcast"},
 	{MacroActionYouTube::Action::CREATE_BROADCAST,
 	 "AdvSceneSwitcher.action.youtube.type.createBroadcast"},
+	{MacroActionYouTube::Action::SET_TITLE,
+	 "AdvSceneSwitcher.action.youtube.type.setTitle"},
+	{MacroActionYouTube::Action::SET_DESCRIPTION,
+	 "AdvSceneSwitcher.action.youtube.type.setDescription"},
 };
 
 // The values are the ones used by the YouTube Data API
@@ -123,6 +127,29 @@ static void startBroadcast(YouTubeConnection &connection,
 	}
 
 	transitionBroadcast(connection, broadcast.id, "live");
+}
+
+static void updateBroadcastSnippet(YouTubeConnection &connection,
+				   const YouTubeBroadcastInfo &broadcast,
+				   const std::string &title,
+				   const std::string &description)
+{
+	// The snippet is replaced as a whole, so unchanged fields have to be
+	// sent again
+	nlohmann::json snippet = {
+		{"title", title},
+		{"description", description},
+		{"scheduledStartTime", broadcast.scheduledStartTime},
+	};
+	if (!broadcast.scheduledEndTime.empty()) {
+		snippet["scheduledEndTime"] = broadcast.scheduledEndTime;
+	}
+	const nlohmann::json body = {{"id", broadcast.id},
+				     {"snippet", snippet}};
+	SendYouTubeRequest(connection, YouTubeRequestMethod::PUT,
+			   "/liveBroadcasts", {{"part", "snippet"}},
+			   body.dump(-1, ' ', false,
+				     nlohmann::json::error_handler_t::replace));
 }
 
 static std::string createBroadcast(YouTubeConnection &connection,
@@ -275,6 +302,8 @@ bool MacroActionYouTube::PerformAction()
 
 	const auto action = _action;
 	const auto broadcastSelection = _broadcast;
+	const std::string title = _title;
+	const std::string description = _description;
 	SuspendLock suspendLock(*this);
 
 	const auto broadcast = broadcastSelection.GetInfo(*connection);
@@ -289,6 +318,14 @@ bool MacroActionYouTube::PerformAction()
 		break;
 	case Action::END_BROADCAST:
 		transitionBroadcast(*connection, broadcast->id, "complete");
+		break;
+	case Action::SET_TITLE:
+		updateBroadcastSnippet(*connection, *broadcast, title,
+				       broadcast->description);
+		break;
+	case Action::SET_DESCRIPTION:
+		updateBroadcastSnippet(*connection, *broadcast,
+				       broadcast->title, description);
 		break;
 	case Action::CREATE_BROADCAST:
 		break;
@@ -474,6 +511,8 @@ MacroActionYouTubeEdit::MacroActionYouTubeEdit(
 	  _actions(new QComboBox(this)),
 	  _broadcast(new YouTubeBroadcastSelection(this)),
 	  _help(new HelpIcon("", this)),
+	  _titleSettings(new QWidget(this)),
+	  _descriptionSettings(new QWidget(this)),
 	  _createSettings(new QWidget(this)),
 	  _title(new VariableLineEdit(this)),
 	  _description(new VariableTextEdit(this, 5, 1, 1)),
@@ -551,11 +590,15 @@ MacroActionYouTubeEdit::MacroActionYouTubeEdit(
 		obs_module_text(
 			"AdvSceneSwitcher.action.youtube.create.layout.title"),
 		titleLayout, {{"{{title}}", _title}}, false);
+	titleLayout->setContentsMargins(0, 0, 0, 0);
+	_titleSettings->setLayout(titleLayout);
 	auto descriptionLayout = new QHBoxLayout();
 	PlaceWidgets(
 		obs_module_text(
 			"AdvSceneSwitcher.action.youtube.create.layout.description"),
 		descriptionLayout, {{"{{description}}", _description}}, false);
+	descriptionLayout->setContentsMargins(0, 0, 0, 0);
+	_descriptionSettings->setLayout(descriptionLayout);
 	auto privacyLayout = new QHBoxLayout();
 	PlaceWidgets(
 		obs_module_text(
@@ -586,8 +629,6 @@ MacroActionYouTubeEdit::MacroActionYouTubeEdit(
 
 	auto createLayout = new QVBoxLayout();
 	createLayout->setContentsMargins(0, 0, 0, 0);
-	createLayout->addLayout(titleLayout);
-	createLayout->addLayout(descriptionLayout);
 	createLayout->addLayout(privacyLayout);
 	createLayout->addLayout(categoryLayout);
 	createLayout->addLayout(thumbnailLayout);
@@ -604,6 +645,8 @@ MacroActionYouTubeEdit::MacroActionYouTubeEdit(
 	auto layout = new QVBoxLayout();
 	layout->addLayout(entryLayout);
 	layout->addWidget(_broadcast);
+	layout->addWidget(_titleSettings);
+	layout->addWidget(_descriptionSettings);
 	layout->addWidget(_createSettings);
 	layout->addWidget(_connectionWarning);
 	setLayout(layout);
@@ -783,6 +826,11 @@ void MacroActionYouTubeEdit::SetWidgetVisibility()
 	const bool isStart = action ==
 			     MacroActionYouTube::Action::START_BROADCAST;
 	_broadcast->setVisible(!isCreate);
+	_titleSettings->setVisible(
+		isCreate || action == MacroActionYouTube::Action::SET_TITLE);
+	_descriptionSettings->setVisible(
+		isCreate ||
+		action == MacroActionYouTube::Action::SET_DESCRIPTION);
 	_createSettings->setVisible(isCreate);
 	_scheduledStartIn->setEnabled(_entryData->_scheduleForLater);
 	_help->setVisible(isCreate || isStart);
