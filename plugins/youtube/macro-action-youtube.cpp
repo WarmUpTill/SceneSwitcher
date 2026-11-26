@@ -37,6 +37,8 @@ const static std::map<MacroActionYouTube::Action, std::string> actionTypes = {
 	 "AdvSceneSwitcher.action.youtube.type.setTitle"},
 	{MacroActionYouTube::Action::SET_DESCRIPTION,
 	 "AdvSceneSwitcher.action.youtube.type.setDescription"},
+	{MacroActionYouTube::Action::INSERT_AD_BREAK,
+	 "AdvSceneSwitcher.action.youtube.type.insertAdBreak"},
 };
 
 // The values are the ones used by the YouTube Data API
@@ -150,6 +152,16 @@ static void updateBroadcastSnippet(YouTubeConnection &connection,
 			   "/liveBroadcasts", {{"part", "snippet"}},
 			   body.dump(-1, ' ', false,
 				     nlohmann::json::error_handler_t::replace));
+}
+
+static void insertAdBreak(YouTubeConnection &connection,
+			  const std::string &broadcastId, int durationSecs)
+{
+	const nlohmann::json body = {{"cueType", "cueTypeAd"},
+				     {"durationSecs", durationSecs}};
+	SendYouTubeRequest(connection, YouTubeRequestMethod::POST,
+			   "/liveBroadcasts/cuepoint", {{"id", broadcastId}},
+			   body.dump());
 }
 
 static std::string createBroadcast(YouTubeConnection &connection,
@@ -304,6 +316,8 @@ bool MacroActionYouTube::PerformAction()
 	const auto broadcastSelection = _broadcast;
 	const std::string title = _title;
 	const std::string description = _description;
+	const int adBreakDurationSecs =
+		static_cast<int>(_adBreakDuration.Seconds());
 	SuspendLock suspendLock(*this);
 
 	const auto broadcast = broadcastSelection.GetInfo(*connection);
@@ -326,6 +340,9 @@ bool MacroActionYouTube::PerformAction()
 	case Action::SET_DESCRIPTION:
 		updateBroadcastSnippet(*connection, *broadcast,
 				       broadcast->title, description);
+		break;
+	case Action::INSERT_AD_BREAK:
+		insertAdBreak(*connection, broadcast->id, adBreakDurationSecs);
 		break;
 	case Action::CREATE_BROADCAST:
 		break;
@@ -369,6 +386,7 @@ bool MacroActionYouTube::Save(obs_data_t *obj) const
 	obs_data_set_bool(obj, "projection360", _projection360);
 	obs_data_set_bool(obj, "scheduleForLater", _scheduleForLater);
 	_scheduledStartIn.Save(obj, "scheduledStartIn");
+	_adBreakDuration.Save(obj, "adBreakDuration");
 	return true;
 }
 
@@ -400,6 +418,7 @@ bool MacroActionYouTube::Load(obs_data_t *obj)
 	_projection360 = obs_data_get_bool(obj, "projection360");
 	_scheduleForLater = obs_data_get_bool(obj, "scheduleForLater");
 	_scheduledStartIn.Load(obj, "scheduledStartIn");
+	_adBreakDuration.Load(obj, "adBreakDuration");
 	return true;
 }
 
@@ -443,6 +462,7 @@ void MacroActionYouTube::ResolveVariablesToFixedValues()
 	_description.ResolveVariables();
 	_thumbnail.ResolveVariables();
 	_scheduledStartIn.ResolveVariables();
+	_adBreakDuration.ResolveVariables();
 }
 
 static YouTubeRequestResult
@@ -535,6 +555,8 @@ MacroActionYouTubeEdit::MacroActionYouTubeEdit(
 		  "AdvSceneSwitcher.action.youtube.create.madeForKids"))),
 	  _bindToObsStreamKey(new QCheckBox(obs_module_text(
 		  "AdvSceneSwitcher.action.youtube.create.bindToObsStreamKey"))),
+	  _adBreakSettings(new QWidget(this)),
+	  _adBreakDuration(new DurationSelection(this)),
 	  _connectionWarning(new QLabel(this))
 {
 	populateActionSelection(_actions);
@@ -569,6 +591,9 @@ MacroActionYouTubeEdit::MacroActionYouTubeEdit(
 	QWidget::connect(_scheduledStartIn,
 			 SIGNAL(DurationChanged(const Duration &)), this,
 			 SLOT(ScheduledStartInChanged(const Duration &)));
+	QWidget::connect(_adBreakDuration,
+			 SIGNAL(DurationChanged(const Duration &)), this,
+			 SLOT(AdBreakDurationChanged(const Duration &)));
 	for (const auto checkBox :
 	     {_scheduleForLater, _autoStart, _autoStop, _dvr, _projection360,
 	      _madeForKids, _bindToObsStreamKey}) {
@@ -642,12 +667,20 @@ MacroActionYouTubeEdit::MacroActionYouTubeEdit(
 	createLayout->addWidget(_bindToObsStreamKey);
 	_createSettings->setLayout(createLayout);
 
+	auto adBreakLayout = new QHBoxLayout();
+	adBreakLayout->setContentsMargins(0, 0, 0, 0);
+	PlaceWidgets(obs_module_text(
+			     "AdvSceneSwitcher.action.youtube.adBreak.layout"),
+		     adBreakLayout, {{"{{duration}}", _adBreakDuration}});
+	_adBreakSettings->setLayout(adBreakLayout);
+
 	auto layout = new QVBoxLayout();
 	layout->addLayout(entryLayout);
 	layout->addWidget(_broadcast);
 	layout->addWidget(_titleSettings);
 	layout->addWidget(_descriptionSettings);
 	layout->addWidget(_createSettings);
+	layout->addWidget(_adBreakSettings);
 	layout->addWidget(_connectionWarning);
 	setLayout(layout);
 
@@ -684,6 +717,7 @@ void MacroActionYouTubeEdit::UpdateEntryData()
 	_projection360->setChecked(_entryData->_projection360);
 	_madeForKids->setChecked(_entryData->_madeForKids);
 	_bindToObsStreamKey->setChecked(_entryData->_bindToObsStreamKey);
+	_adBreakDuration->SetDuration(_entryData->_adBreakDuration);
 	SetWidgetVisibility();
 	CheckConnection();
 }
@@ -801,6 +835,12 @@ void MacroActionYouTubeEdit::ScheduledStartInChanged(const Duration &duration)
 	_entryData->_scheduledStartIn = duration;
 }
 
+void MacroActionYouTubeEdit::AdBreakDurationChanged(const Duration &duration)
+{
+	GUARD_LOADING_AND_LOCK();
+	_entryData->_adBreakDuration = duration;
+}
+
 void MacroActionYouTubeEdit::CreateOptionsChanged()
 {
 	GUARD_LOADING_AND_LOCK();
@@ -825,6 +865,8 @@ void MacroActionYouTubeEdit::SetWidgetVisibility()
 			      MacroActionYouTube::Action::CREATE_BROADCAST;
 	const bool isStart = action ==
 			     MacroActionYouTube::Action::START_BROADCAST;
+	const bool isAdBreak = action ==
+			       MacroActionYouTube::Action::INSERT_AD_BREAK;
 	_broadcast->setVisible(!isCreate);
 	_titleSettings->setVisible(
 		isCreate || action == MacroActionYouTube::Action::SET_TITLE);
@@ -832,11 +874,19 @@ void MacroActionYouTubeEdit::SetWidgetVisibility()
 		isCreate ||
 		action == MacroActionYouTube::Action::SET_DESCRIPTION);
 	_createSettings->setVisible(isCreate);
+	_adBreakSettings->setVisible(isAdBreak);
 	_scheduledStartIn->setEnabled(_entryData->_scheduleForLater);
-	_help->setVisible(isCreate || isStart);
-	_help->setToolTip(obs_module_text(
-		isCreate ? "AdvSceneSwitcher.action.youtube.create.help"
-			 : "AdvSceneSwitcher.action.youtube.start.help"));
+	_help->setVisible(isCreate || isStart || isAdBreak);
+	if (isCreate) {
+		_help->setToolTip(obs_module_text(
+			"AdvSceneSwitcher.action.youtube.create.help"));
+	} else if (isStart) {
+		_help->setToolTip(obs_module_text(
+			"AdvSceneSwitcher.action.youtube.start.help"));
+	} else if (isAdBreak) {
+		_help->setToolTip(obs_module_text(
+			"AdvSceneSwitcher.action.youtube.adBreak.help"));
+	}
 	adjustSize();
 	updateGeometry();
 }

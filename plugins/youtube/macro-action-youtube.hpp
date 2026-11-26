@@ -40,6 +40,7 @@ public:
 		CREATE_BROADCAST = 30,
 		SET_TITLE = 40,
 		SET_DESCRIPTION = 50,
+		INSERT_AD_BREAK = 60,
 	};
 
 	void SetAction(Action);
@@ -63,6 +64,7 @@ public:
 	bool _projection360 = false;
 	bool _scheduleForLater = false;
 	Duration _scheduledStartIn = 3600.0;
+	Duration _adBreakDuration = 30.0;
 
 private:
 	void CreateBroadcast(YouTubeConnection &connection);
@@ -102,6 +104,7 @@ private slots:
 	void ThumbnailChanged(const QString &);
 	void LatencyChanged(int);
 	void ScheduledStartInChanged(const Duration &);
+	void AdBreakDurationChanged(const Duration &);
 	void CreateOptionsChanged();
 	void CheckConnection();
 
@@ -133,6 +136,8 @@ private:
 	QCheckBox *_projection360;
 	QCheckBox *_madeForKids;
 	QCheckBox *_bindToObsStreamKey;
+	QWidget *_adBreakSettings;
+	DurationSelection *_adBreakDuration;
 	QLabel *_connectionWarning;
 	QTimer _connectionCheckTimer;
 
