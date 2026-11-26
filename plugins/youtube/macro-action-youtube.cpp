@@ -7,9 +7,11 @@
 #include <sync-helpers.hpp>
 
 #include <nlohmann/json.hpp>
+#include <QBuffer>
 #include <QDateTime>
 #include <QFile>
 #include <QHBoxLayout>
+#include <QImage>
 #include <QLocale>
 #include <QMimeDatabase>
 #include <QVBoxLayout>
@@ -39,6 +41,8 @@ const static std::map<MacroActionYouTube::Action, std::string> actionTypes = {
 	 "AdvSceneSwitcher.action.youtube.type.setDescription"},
 	{MacroActionYouTube::Action::INSERT_AD_BREAK,
 	 "AdvSceneSwitcher.action.youtube.type.insertAdBreak"},
+	{MacroActionYouTube::Action::SET_THUMBNAIL,
+	 "AdvSceneSwitcher.action.youtube.type.setThumbnail"},
 };
 
 // The values are the ones used by the YouTube Data API
@@ -56,6 +60,18 @@ const static std::vector<std::pair<std::string, std::string>> latencyTypes = {
 
 // Limit enforced by YouTube for custom thumbnails
 static const qint64 maxThumbnailSize = 2 * 1024 * 1024;
+// Resolution recommended by YouTube for custom thumbnails
+static const int maxThumbnailWidth = 1280;
+static const int maxThumbnailHeight = 720;
+
+const static std::vector<
+	std::pair<MacroActionYouTube::ThumbnailSource, std::string>>
+	thumbnailSources = {
+		{MacroActionYouTube::ThumbnailSource::FILE,
+		 "AdvSceneSwitcher.action.youtube.thumbnail.source.file"},
+		{MacroActionYouTube::ThumbnailSource::VARIABLE,
+		 "AdvSceneSwitcher.action.youtube.thumbnail.source.variable"},
+};
 
 static bool transitionBroadcast(YouTubeConnection &connection,
 				const std::string &id,
@@ -217,28 +233,99 @@ static void setVideoCategory(YouTubeConnection &connection,
 				     nlohmann::json::error_handler_t::replace));
 }
 
-static void uploadThumbnail(YouTubeConnection &connection,
-			    const std::string &videoId, const QString &path)
+static std::optional<QByteArray> shrinkThumbnail(const QByteArray &data)
 {
-	QFile file(path);
-	if (!file.open(QIODevice::ReadOnly)) {
-		blog(LOG_WARNING, "could not open YouTube thumbnail \"%s\"",
-		     path.toUtf8().constData());
-		return;
-	}
-	if (file.size() > maxThumbnailSize) {
-		blog(LOG_WARNING,
-		     "YouTube thumbnail \"%s\" is larger than 2 MB",
-		     path.toUtf8().constData());
-		return;
+	if (data.size() <= maxThumbnailSize) {
+		return data;
 	}
 
-	const auto data = file.readAll();
+	QImage image;
+	if (!image.loadFromData(data)) {
+		blog(LOG_WARNING, "YouTube thumbnail is not a valid image");
+		return {};
+	}
+	if (image.width() > maxThumbnailWidth ||
+	    image.height() > maxThumbnailHeight) {
+		image = image.scaled(maxThumbnailWidth, maxThumbnailHeight,
+				     Qt::KeepAspectRatio,
+				     Qt::SmoothTransformation);
+	}
+
+	QByteArray jpeg;
+	QBuffer buffer(&jpeg);
+	buffer.open(QIODevice::WriteOnly);
+	if (!image.convertToFormat(QImage::Format_RGB32)
+		     .save(&buffer, "JPG", 90)) {
+		blog(LOG_WARNING,
+		     "failed to convert YouTube thumbnail to JPEG");
+		return {};
+	}
+	if (jpeg.size() > maxThumbnailSize) {
+		blog(LOG_WARNING, "YouTube thumbnail is larger than 2 MB");
+		return {};
+	}
+	return jpeg;
+}
+
+static QByteArray decodeBase64Image(const std::string &value)
+{
+	auto encoded = QByteArray::fromStdString(value);
+	// Strip the prefix of data URLs like "data:image/png;base64,..."
+	const auto prefixEnd = encoded.indexOf("base64,");
+	if (encoded.startsWith("data:") && prefixEnd != -1) {
+		encoded = encoded.mid(prefixEnd + 7);
+	}
+	return QByteArray::fromBase64(encoded);
+}
+
+static void uploadThumbnail(YouTubeConnection &connection,
+			    const std::string &videoId,
+			    const QByteArray &imageData)
+{
+	const auto shrunkData = shrinkThumbnail(imageData);
+	if (!shrunkData) {
+		return;
+	}
+	const auto &data = *shrunkData;
 	const auto mimeType = QMimeDatabase().mimeTypeForData(data).name();
+	if (!mimeType.startsWith("image/")) {
+		blog(LOG_WARNING, "YouTube thumbnail is not a valid image");
+		return;
+	}
 	SendYouTubeUploadRequest(connection, "/thumbnails/set",
 				 {{"videoId", videoId}},
 				 std::string(data.constData(), data.size()),
 				 mimeType.toStdString());
+}
+
+std::optional<QByteArray> MacroActionYouTube::GetThumbnailData() const
+{
+	if (_thumbnailSource == ThumbnailSource::VARIABLE) {
+		const auto variable = _thumbnailVariable.lock();
+		if (!variable) {
+			return {};
+		}
+		const auto data = decodeBase64Image(variable->Value());
+		if (data.isEmpty()) {
+			blog(LOG_WARNING,
+			     "variable \"%s\" does not contain a base64 encoded thumbnail",
+			     variable->Name().c_str());
+			return {};
+		}
+		return data;
+	}
+
+	const auto path = QString::fromStdString(_thumbnail);
+	if (path.isEmpty()) {
+		return {};
+	}
+	QFile file(path);
+	if (!file.open(QIODevice::ReadOnly)) {
+		blog(LOG_WARNING, "could not open YouTube thumbnail \"%s\"",
+		     path.toUtf8().constData());
+		return {};
+	}
+	return file.readAll();
 }
 
 static std::string getScheduledStartTime(bool scheduleForLater,
@@ -277,7 +364,7 @@ void MacroActionYouTube::CreateBroadcast(YouTubeConnection &connection)
 		  {"monitorStream", {{"enableMonitorStream", false}}}}},
 	};
 	const auto categoryId = _categoryId;
-	const auto thumbnail = QString::fromStdString(_thumbnail);
+	const auto thumbnail = GetThumbnailData();
 	const bool bindToObsStreamKey = _bindToObsStreamKey;
 
 	std::string id;
@@ -288,8 +375,8 @@ void MacroActionYouTube::CreateBroadcast(YouTubeConnection &connection)
 			setVideoCategory(connection, id, title, description,
 					 categoryId);
 		}
-		if (!id.empty() && !thumbnail.isEmpty()) {
-			uploadThumbnail(connection, id, thumbnail);
+		if (!id.empty() && thumbnail) {
+			uploadThumbnail(connection, id, *thumbnail);
 		}
 		if (!id.empty() && bindToObsStreamKey) {
 			bindBroadcastToObsStreamKey(connection, id);
@@ -318,6 +405,9 @@ bool MacroActionYouTube::PerformAction()
 	const std::string description = _description;
 	const int adBreakDurationSecs =
 		static_cast<int>(_adBreakDuration.Seconds());
+	const auto thumbnail = action == Action::SET_THUMBNAIL
+				       ? GetThumbnailData()
+				       : std::nullopt;
 	SuspendLock suspendLock(*this);
 
 	const auto broadcast = broadcastSelection.GetInfo(*connection);
@@ -343,6 +433,11 @@ bool MacroActionYouTube::PerformAction()
 		break;
 	case Action::INSERT_AD_BREAK:
 		insertAdBreak(*connection, broadcast->id, adBreakDurationSecs);
+		break;
+	case Action::SET_THUMBNAIL:
+		if (thumbnail) {
+			uploadThumbnail(*connection, broadcast->id, *thumbnail);
+		}
 		break;
 	case Action::CREATE_BROADCAST:
 		break;
@@ -380,7 +475,10 @@ bool MacroActionYouTube::Save(obs_data_t *obj) const
 	obs_data_set_bool(obj, "bindToObsStreamKey", _bindToObsStreamKey);
 	obs_data_set_string(obj, "categoryId", _categoryId.c_str());
 	obs_data_set_string(obj, "categoryTitle", _categoryTitle.c_str());
+	obs_data_set_int(obj, "thumbnailSource",
+			 static_cast<int>(_thumbnailSource));
 	_thumbnail.Save(obj, "thumbnail");
+	_thumbnailVariable.Save(obj, "thumbnailVariable");
 	obs_data_set_string(obj, "latency", _latency.c_str());
 	obs_data_set_bool(obj, "dvr", _dvr);
 	obs_data_set_bool(obj, "projection360", _projection360);
@@ -410,7 +508,10 @@ bool MacroActionYouTube::Load(obs_data_t *obj)
 	_bindToObsStreamKey = obs_data_get_bool(obj, "bindToObsStreamKey");
 	_categoryId = obs_data_get_string(obj, "categoryId");
 	_categoryTitle = obs_data_get_string(obj, "categoryTitle");
+	_thumbnailSource = static_cast<ThumbnailSource>(
+		obs_data_get_int(obj, "thumbnailSource"));
 	_thumbnail.Load(obj, "thumbnail");
+	_thumbnailVariable.Load(obj, "thumbnailVariable");
 	obs_data_set_default_string(obj, "latency", "normal");
 	obs_data_set_default_bool(obj, "dvr", true);
 	_latency = obs_data_get_string(obj, "latency");
@@ -533,12 +634,15 @@ MacroActionYouTubeEdit::MacroActionYouTubeEdit(
 	  _help(new HelpIcon("", this)),
 	  _titleSettings(new QWidget(this)),
 	  _descriptionSettings(new QWidget(this)),
+	  _thumbnailSettings(new QWidget(this)),
 	  _createSettings(new QWidget(this)),
 	  _title(new VariableLineEdit(this)),
 	  _description(new VariableTextEdit(this, 5, 1, 1)),
 	  _privacy(new QComboBox(this)),
 	  _category(new LazyFilterComboBox(this)),
+	  _thumbnailSource(new QComboBox(this)),
 	  _thumbnail(new FileSelection(FileSelection::Type::READ, this)),
+	  _thumbnailVariable(new VariableSelection(this)),
 	  _latency(new QComboBox(this)),
 	  _scheduleForLater(new QCheckBox(obs_module_text(
 		  "AdvSceneSwitcher.action.youtube.create.scheduleForLater"))),
@@ -562,8 +666,14 @@ MacroActionYouTubeEdit::MacroActionYouTubeEdit(
 	populateActionSelection(_actions);
 	populateValueSelection(_privacy, privacyTypes);
 	populateValueSelection(_latency, latencyTypes);
+	for (const auto &[source, name] : thumbnailSources) {
+		_thumbnailSource->addItem(obs_module_text(name.c_str()),
+					  static_cast<int>(source));
+	}
 	_thumbnail->setToolTip(obs_module_text(
 		"AdvSceneSwitcher.action.youtube.create.thumbnail.tooltip"));
+	_thumbnailVariable->setToolTip(obs_module_text(
+		"AdvSceneSwitcher.action.youtube.thumbnail.variable.tooltip"));
 
 	QWidget::connect(_connections,
 			 SIGNAL(SelectionChanged(const QString &)), this,
@@ -584,8 +694,13 @@ MacroActionYouTubeEdit::MacroActionYouTubeEdit(
 			 SLOT(CategoryChanged(int)));
 	QWidget::connect(_category, SIGNAL(ItemsNeeded()), this,
 			 SLOT(UpdateCategoryList()));
+	QWidget::connect(_thumbnailSource, SIGNAL(currentIndexChanged(int)),
+			 this, SLOT(ThumbnailSourceChanged(int)));
 	QWidget::connect(_thumbnail, SIGNAL(PathChanged(const QString &)), this,
 			 SLOT(ThumbnailChanged(const QString &)));
+	QWidget::connect(_thumbnailVariable,
+			 SIGNAL(SelectionChanged(const QString &)), this,
+			 SLOT(ThumbnailVariableChanged(const QString &)));
 	QWidget::connect(_latency, SIGNAL(currentIndexChanged(int)), this,
 			 SLOT(LatencyChanged(int)));
 	QWidget::connect(_scheduledStartIn,
@@ -638,7 +753,13 @@ MacroActionYouTubeEdit::MacroActionYouTubeEdit(
 	PlaceWidgets(
 		obs_module_text(
 			"AdvSceneSwitcher.action.youtube.create.layout.thumbnail"),
-		thumbnailLayout, {{"{{thumbnail}}", _thumbnail}}, false);
+		thumbnailLayout,
+		{{"{{thumbnailSource}}", _thumbnailSource},
+		 {"{{thumbnail}}", _thumbnail},
+		 {"{{thumbnailVariable}}", _thumbnailVariable}},
+		false);
+	thumbnailLayout->setContentsMargins(0, 0, 0, 0);
+	_thumbnailSettings->setLayout(thumbnailLayout);
 	auto latencyLayout = new QHBoxLayout();
 	PlaceWidgets(
 		obs_module_text(
@@ -656,7 +777,6 @@ MacroActionYouTubeEdit::MacroActionYouTubeEdit(
 	createLayout->setContentsMargins(0, 0, 0, 0);
 	createLayout->addLayout(privacyLayout);
 	createLayout->addLayout(categoryLayout);
-	createLayout->addLayout(thumbnailLayout);
 	createLayout->addLayout(latencyLayout);
 	createLayout->addLayout(scheduleLayout);
 	createLayout->addWidget(_autoStart);
@@ -679,6 +799,7 @@ MacroActionYouTubeEdit::MacroActionYouTubeEdit(
 	layout->addWidget(_broadcast);
 	layout->addWidget(_titleSettings);
 	layout->addWidget(_descriptionSettings);
+	layout->addWidget(_thumbnailSettings);
 	layout->addWidget(_createSettings);
 	layout->addWidget(_adBreakSettings);
 	layout->addWidget(_connectionWarning);
@@ -706,7 +827,10 @@ void MacroActionYouTubeEdit::UpdateEntryData()
 	_privacy->setCurrentIndex(_privacy->findData(
 		QString::fromStdString(_entryData->_privacy)));
 	PopulateCategories({});
+	_thumbnailSource->setCurrentIndex(_thumbnailSource->findData(
+		static_cast<int>(_entryData->_thumbnailSource)));
 	_thumbnail->SetPath(_entryData->_thumbnail);
+	_thumbnailVariable->SetVariable(_entryData->_thumbnailVariable);
 	_latency->setCurrentIndex(_latency->findData(
 		QString::fromStdString(_entryData->_latency)));
 	_scheduleForLater->setChecked(_entryData->_scheduleForLater);
@@ -816,6 +940,21 @@ void MacroActionYouTubeEdit::CategoryChanged(int index)
 			: _category->itemText(index).toStdString();
 }
 
+void MacroActionYouTubeEdit::ThumbnailSourceChanged(int index)
+{
+	GUARD_LOADING_AND_LOCK();
+	_entryData->_thumbnailSource =
+		static_cast<MacroActionYouTube::ThumbnailSource>(
+			_thumbnailSource->itemData(index).toInt());
+	SetWidgetVisibility();
+}
+
+void MacroActionYouTubeEdit::ThumbnailVariableChanged(const QString &name)
+{
+	GUARD_LOADING_AND_LOCK();
+	_entryData->_thumbnailVariable = GetWeakVariableByQString(name);
+}
+
 void MacroActionYouTubeEdit::ThumbnailChanged(const QString &path)
 {
 	GUARD_LOADING_AND_LOCK();
@@ -873,6 +1012,21 @@ void MacroActionYouTubeEdit::SetWidgetVisibility()
 	_descriptionSettings->setVisible(
 		isCreate ||
 		action == MacroActionYouTube::Action::SET_DESCRIPTION);
+	_thumbnailSettings->setVisible(
+		isCreate ||
+		action == MacroActionYouTube::Action::SET_THUMBNAIL);
+	const bool isThumbnailFromVariable =
+		_entryData->_thumbnailSource ==
+		MacroActionYouTube::ThumbnailSource::VARIABLE;
+	_thumbnail->setVisible(!isThumbnailFromVariable);
+	_thumbnailVariable->setVisible(isThumbnailFromVariable);
+	auto thumbnailLayout =
+		static_cast<QBoxLayout *>(_thumbnailSettings->layout());
+	if (isThumbnailFromVariable) {
+		AddStretchIfNecessary(thumbnailLayout);
+	} else {
+		RemoveStretchIfPresent(thumbnailLayout);
+	}
 	_createSettings->setVisible(isCreate);
 	_adBreakSettings->setVisible(isAdBreak);
 	_scheduledStartIn->setEnabled(_entryData->_scheduleForLater);

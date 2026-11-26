@@ -7,7 +7,9 @@
 #include <file-selection.hpp>
 #include <help-icon.hpp>
 #include <macro-action-edit.hpp>
+#include <variable-ref.hpp>
 #include <variable-text-edit.hpp>
+#include <variable.hpp>
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -41,6 +43,12 @@ public:
 		SET_TITLE = 40,
 		SET_DESCRIPTION = 50,
 		INSERT_AD_BREAK = 60,
+		SET_THUMBNAIL = 70,
+	};
+
+	enum class ThumbnailSource {
+		FILE = 0,
+		VARIABLE = 1,
 	};
 
 	void SetAction(Action);
@@ -58,7 +66,9 @@ public:
 	bool _bindToObsStreamKey = true;
 	std::string _categoryId;
 	std::string _categoryTitle;
+	ThumbnailSource _thumbnailSource = ThumbnailSource::FILE;
 	StringVariable _thumbnail = "";
+	VariableRef _thumbnailVariable;
 	std::string _latency = "normal";
 	bool _dvr = true;
 	bool _projection360 = false;
@@ -68,6 +78,7 @@ public:
 
 private:
 	void CreateBroadcast(YouTubeConnection &connection);
+	std::optional<QByteArray> GetThumbnailData() const;
 	void SetupTempVars();
 
 	Action _action = Action::START_BROADCAST;
@@ -101,7 +112,9 @@ private slots:
 	void PrivacyChanged(int);
 	void CategoryChanged(int);
 	void UpdateCategoryList();
+	void ThumbnailSourceChanged(int);
 	void ThumbnailChanged(const QString &);
+	void ThumbnailVariableChanged(const QString &);
 	void LatencyChanged(int);
 	void ScheduledStartInChanged(const Duration &);
 	void AdBreakDurationChanged(const Duration &);
@@ -121,12 +134,15 @@ private:
 	HelpIcon *_help;
 	QWidget *_titleSettings;
 	QWidget *_descriptionSettings;
+	QWidget *_thumbnailSettings;
 	QWidget *_createSettings;
 	VariableLineEdit *_title;
 	VariableTextEdit *_description;
 	QComboBox *_privacy;
 	LazyFilterComboBox *_category;
+	QComboBox *_thumbnailSource;
 	FileSelection *_thumbnail;
+	VariableSelection *_thumbnailVariable;
 	QComboBox *_latency;
 	QCheckBox *_scheduleForLater;
 	DurationSelection *_scheduledStartIn;
