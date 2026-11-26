@@ -4,6 +4,7 @@
 #include <layout-helpers.hpp>
 #include <sync-helpers.hpp>
 
+#include <cstdlib>
 #include <QHBoxLayout>
 #include <QVBoxLayout>
 
@@ -22,6 +23,18 @@ const static std::map<MacroConditionYouTube::Condition, std::string>
 		 "AdvSceneSwitcher.condition.youtube.type.broadcastStatus"},
 		{MacroConditionYouTube::Condition::STREAM_HEALTH,
 		 "AdvSceneSwitcher.condition.youtube.type.streamHealth"},
+		{MacroConditionYouTube::Condition::VIEWER_COUNT,
+		 "AdvSceneSwitcher.condition.youtube.type.viewerCount"},
+};
+
+const static std::map<MacroConditionYouTube::Compare, std::string>
+	compareModes = {
+		{MacroConditionYouTube::Compare::LESS,
+		 "AdvSceneSwitcher.condition.youtube.compare.less"},
+		{MacroConditionYouTube::Compare::EQUAL,
+		 "AdvSceneSwitcher.condition.youtube.compare.equal"},
+		{MacroConditionYouTube::Compare::MORE,
+		 "AdvSceneSwitcher.condition.youtube.compare.more"},
 };
 
 // The values are the ones used by the YouTube Data API
@@ -63,6 +76,63 @@ static std::string getStreamHealth(YouTubeConnection &connection,
 	return obs_data_get_string(healthStatus, "status");
 }
 
+namespace {
+
+struct VideoStatistics {
+	std::string viewerCount;
+	std::string likeCount;
+	std::string viewCount;
+	std::string actualStartTime;
+};
+
+} // namespace
+
+static VideoStatistics getVideoStatistics(YouTubeConnection &connection,
+					  const std::string &videoId)
+{
+	const auto result = SendYouTubeRequest(
+		connection, YouTubeRequestMethod::GET, "/videos",
+		{{"part", "liveStreamingDetails,statistics"}, {"id", videoId}},
+		"", true);
+	OBSDataArrayAutoRelease items =
+		obs_data_get_array(result.data, "items");
+	OBSDataAutoRelease item = obs_data_array_item(items, 0);
+	OBSDataAutoRelease details =
+		obs_data_get_obj(item, "liveStreamingDetails");
+	OBSDataAutoRelease statistics = obs_data_get_obj(item, "statistics");
+
+	// YouTube returns the counts as strings and omits them if they are
+	// hidden or, for the viewer count, if the broadcast is not live
+	return {obs_data_get_string(details, "concurrentViewers"),
+		obs_data_get_string(statistics, "likeCount"),
+		obs_data_get_string(statistics, "viewCount"),
+		obs_data_get_string(details, "actualStartTime")};
+}
+
+static bool compareCount(MacroConditionYouTube::Compare compare,
+			 const std::string &count, int value)
+{
+	if (count.empty()) {
+		return false;
+	}
+
+	char *end = nullptr;
+	const long long number = std::strtoll(count.c_str(), &end, 10);
+	if (*end != '\0') {
+		return false;
+	}
+
+	switch (compare) {
+	case MacroConditionYouTube::Compare::LESS:
+		return number < value;
+	case MacroConditionYouTube::Compare::EQUAL:
+		return number == value;
+	case MacroConditionYouTube::Compare::MORE:
+		return number > value;
+	}
+	return false;
+}
+
 bool MacroConditionYouTube::CheckCondition()
 {
 	auto connection = _connection.lock();
@@ -73,30 +143,46 @@ bool MacroConditionYouTube::CheckCondition()
 	const auto condition = _condition;
 	const auto broadcastSelection = _broadcast;
 	std::optional<YouTubeBroadcastInfo> broadcast;
-	std::string streamHealth;
 	{
 		SuspendLock suspendLock(static_cast<MacroCondition &>(*this));
 		broadcast = broadcastSelection.GetInfo(*connection, true);
-		if (broadcast && condition == Condition::STREAM_HEALTH) {
-			streamHealth = getStreamHealth(
-				*connection, broadcast->boundStreamId);
-		}
 	}
 
 	if (!broadcast) {
 		return false;
 	}
 
+	std::string streamHealth;
+	VideoStatistics statistics;
+	{
+		SuspendLock suspendLock(static_cast<MacroCondition &>(*this));
+		if (condition == Condition::STREAM_HEALTH) {
+			streamHealth = getStreamHealth(
+				*connection, broadcast->boundStreamId);
+		}
+		if (condition == Condition::VIEWER_COUNT) {
+			statistics =
+				getVideoStatistics(*connection, broadcast->id);
+		}
+	}
+
 	SetTempVarValue("id", broadcast->id);
 	SetTempVarValue("title", broadcast->title);
 	SetTempVarValue("broadcastStatus", broadcast->lifeCycleStatus);
 	SetTempVarValue("streamHealth", streamHealth);
+	SetTempVarValue("viewerCount", statistics.viewerCount);
+	SetTempVarValue("likeCount", statistics.likeCount);
+	SetTempVarValue("viewCount", statistics.viewCount);
+	SetTempVarValue("actualStartTime", statistics.actualStartTime);
 
 	switch (condition) {
 	case Condition::BROADCAST_STATUS:
 		return broadcast->lifeCycleStatus == _broadcastStatus;
 	case Condition::STREAM_HEALTH:
 		return streamHealth == _streamHealth;
+	case Condition::VIEWER_COUNT:
+		return compareCount(_compare, statistics.viewerCount,
+				    _viewerCount);
 	}
 	return false;
 }
@@ -110,6 +196,8 @@ bool MacroConditionYouTube::Save(obs_data_t *obj) const
 	_broadcast.Save(obj);
 	obs_data_set_string(obj, "broadcastStatus", _broadcastStatus.c_str());
 	obs_data_set_string(obj, "streamHealth", _streamHealth.c_str());
+	obs_data_set_int(obj, "compare", static_cast<int>(_compare));
+	_viewerCount.Save(obj, "viewerCount");
 	return true;
 }
 
@@ -125,6 +213,10 @@ bool MacroConditionYouTube::Load(obs_data_t *obj)
 	obs_data_set_default_string(obj, "streamHealth", "good");
 	_broadcastStatus = obs_data_get_string(obj, "broadcastStatus");
 	_streamHealth = obs_data_get_string(obj, "streamHealth");
+	obs_data_set_default_int(obj, "compare",
+				 static_cast<int>(Compare::MORE));
+	_compare = static_cast<Compare>(obs_data_get_int(obj, "compare"));
+	_viewerCount.Load(obj, "viewerCount");
 	return true;
 }
 
@@ -155,6 +247,27 @@ void MacroConditionYouTube::SetupTempVars()
 			obs_module_text(
 				"AdvSceneSwitcher.tempVar.youtube.streamHealth"));
 	}
+	if (_condition != Condition::VIEWER_COUNT) {
+		return;
+	}
+	const auto statisticsDescription = obs_module_text(
+		"AdvSceneSwitcher.tempVar.youtube.statistics.description");
+	AddTempvar(
+		"viewerCount",
+		obs_module_text("AdvSceneSwitcher.tempVar.youtube.viewerCount"),
+		statisticsDescription);
+	AddTempvar(
+		"likeCount",
+		obs_module_text("AdvSceneSwitcher.tempVar.youtube.likeCount"),
+		statisticsDescription);
+	AddTempvar(
+		"viewCount",
+		obs_module_text("AdvSceneSwitcher.tempVar.youtube.viewCount"),
+		statisticsDescription);
+	AddTempvar("actualStartTime",
+		   obs_module_text(
+			   "AdvSceneSwitcher.tempVar.youtube.actualStartTime"),
+		   statisticsDescription);
 }
 
 static void populateConditionSelection(QComboBox *list)
@@ -162,6 +275,14 @@ static void populateConditionSelection(QComboBox *list)
 	for (const auto &[condition, name] : conditionTypes) {
 		list->addItem(obs_module_text(name.c_str()),
 			      static_cast<int>(condition));
+	}
+}
+
+static void populateCompareSelection(QComboBox *list)
+{
+	for (const auto &[compare, name] : compareModes) {
+		list->addItem(obs_module_text(name.c_str()),
+			      static_cast<int>(compare));
 	}
 }
 
@@ -182,12 +303,17 @@ MacroConditionYouTubeEdit::MacroConditionYouTubeEdit(
 	  _conditions(new QComboBox(this)),
 	  _broadcastStatus(new QComboBox(this)),
 	  _streamHealth(new QComboBox(this)),
+	  _compare(new QComboBox(this)),
+	  _viewerCount(new VariableSpinBox(this)),
 	  _broadcast(new YouTubeBroadcastSelection(this)),
 	  _connectionWarning(new QLabel(this))
 {
 	populateConditionSelection(_conditions);
 	populateValueSelection(_broadcastStatus, broadcastStatuses);
 	populateValueSelection(_streamHealth, streamHealths);
+	populateCompareSelection(_compare);
+	_viewerCount->setMinimum(0);
+	_viewerCount->setMaximum(999999999);
 
 	QWidget::connect(_connections,
 			 SIGNAL(SelectionChanged(const QString &)), this,
@@ -198,6 +324,12 @@ MacroConditionYouTubeEdit::MacroConditionYouTubeEdit(
 			 this, SLOT(BroadcastStatusChanged(int)));
 	QWidget::connect(_streamHealth, SIGNAL(currentIndexChanged(int)), this,
 			 SLOT(StreamHealthChanged(int)));
+	QWidget::connect(_compare, SIGNAL(currentIndexChanged(int)), this,
+			 SLOT(CompareChanged(int)));
+	QWidget::connect(
+		_viewerCount,
+		SIGNAL(NumberVariableChanged(const NumberVariable<int> &)),
+		this, SLOT(ViewerCountChanged(const NumberVariable<int> &)));
 	QWidget::connect(_broadcast,
 			 SIGNAL(BroadcastChanged(const YouTubeBroadcast &)),
 			 this,
@@ -212,7 +344,9 @@ MacroConditionYouTubeEdit::MacroConditionYouTubeEdit(
 		{{"{{connection}}", _connections},
 		 {"{{conditions}}", _conditions},
 		 {"{{broadcastStatus}}", _broadcastStatus},
-		 {"{{streamHealth}}", _streamHealth}});
+		 {"{{streamHealth}}", _streamHealth},
+		 {"{{compare}}", _compare},
+		 {"{{viewerCount}}", _viewerCount}});
 
 	auto layout = new QVBoxLayout();
 	layout->addLayout(entryLayout);
@@ -239,6 +373,9 @@ void MacroConditionYouTubeEdit::UpdateEntryData()
 		QString::fromStdString(_entryData->_broadcastStatus)));
 	_streamHealth->setCurrentIndex(_streamHealth->findData(
 		QString::fromStdString(_entryData->_streamHealth)));
+	_compare->setCurrentIndex(
+		_compare->findData(static_cast<int>(_entryData->_compare)));
+	_viewerCount->SetValue(_entryData->_viewerCount);
 	_broadcast->SetConnection(_entryData->_connection);
 	_broadcast->SetBroadcast(_entryData->_broadcast);
 	SetWidgetVisibility();
@@ -275,6 +412,20 @@ void MacroConditionYouTubeEdit::StreamHealthChanged(int index)
 	GUARD_LOADING_AND_LOCK();
 	_entryData->_streamHealth =
 		_streamHealth->itemData(index).toString().toStdString();
+}
+
+void MacroConditionYouTubeEdit::CompareChanged(int index)
+{
+	GUARD_LOADING_AND_LOCK();
+	_entryData->_compare = static_cast<MacroConditionYouTube::Compare>(
+		_compare->itemData(index).toInt());
+}
+
+void MacroConditionYouTubeEdit::ViewerCountChanged(
+	const NumberVariable<int> &value)
+{
+	GUARD_LOADING_AND_LOCK();
+	_entryData->_viewerCount = value;
 }
 
 void MacroConditionYouTubeEdit::BroadcastChanged(
@@ -321,6 +472,10 @@ void MacroConditionYouTubeEdit::SetWidgetVisibility()
 		MacroConditionYouTube::Condition::BROADCAST_STATUS);
 	_streamHealth->setVisible(
 		condition == MacroConditionYouTube::Condition::STREAM_HEALTH);
+	const bool isViewerCount =
+		condition == MacroConditionYouTube::Condition::VIEWER_COUNT;
+	_compare->setVisible(isViewerCount);
+	_viewerCount->setVisible(isViewerCount);
 	adjustSize();
 	updateGeometry();
 }
