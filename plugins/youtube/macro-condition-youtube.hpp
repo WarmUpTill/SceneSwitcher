@@ -3,6 +3,7 @@
 #include "youtube-connection.hpp"
 
 #include <macro-condition-edit.hpp>
+#include <variable-spinbox.hpp>
 
 #include <QComboBox>
 #include <QLabel>
@@ -26,6 +27,13 @@ public:
 	enum class Condition {
 		BROADCAST_STATUS = 10,
 		STREAM_HEALTH = 20,
+		VIEWER_COUNT = 30,
+	};
+
+	enum class Compare {
+		LESS = 0,
+		EQUAL = 1,
+		MORE = 2,
 	};
 
 	void SetCondition(Condition);
@@ -35,6 +43,8 @@ public:
 	YouTubeBroadcast _broadcast;
 	std::string _broadcastStatus = "live";
 	std::string _streamHealth = "good";
+	Compare _compare = Compare::MORE;
+	IntVariable _viewerCount = 0;
 
 private:
 	void SetupTempVars();
@@ -66,6 +76,8 @@ private slots:
 	void ConditionChanged(int);
 	void BroadcastStatusChanged(int);
 	void StreamHealthChanged(int);
+	void CompareChanged(int);
+	void ViewerCountChanged(const NumberVariable<int> &);
 	void BroadcastChanged(const YouTubeBroadcast &);
 	void CheckConnection();
 
@@ -79,6 +91,8 @@ private:
 	QComboBox *_conditions;
 	QComboBox *_broadcastStatus;
 	QComboBox *_streamHealth;
+	QComboBox *_compare;
+	VariableSpinBox *_viewerCount;
 	YouTubeBroadcastSelection *_broadcast;
 	QLabel *_connectionWarning;
 	QTimer _connectionCheckTimer;
