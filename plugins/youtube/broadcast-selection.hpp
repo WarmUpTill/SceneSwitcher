@@ -23,6 +23,7 @@ struct YouTubeBroadcastInfo {
 	std::string scheduledEndTime;
 	std::string lifeCycleStatus;
 	std::string boundStreamId;
+	std::string liveChatId;
 	bool monitorStreamEnabled = false;
 };
 

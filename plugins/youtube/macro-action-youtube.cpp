@@ -43,6 +43,8 @@ const static std::map<MacroActionYouTube::Action, std::string> actionTypes = {
 	 "AdvSceneSwitcher.action.youtube.type.insertAdBreak"},
 	{MacroActionYouTube::Action::SET_THUMBNAIL,
 	 "AdvSceneSwitcher.action.youtube.type.setThumbnail"},
+	{MacroActionYouTube::Action::SEND_CHAT_MESSAGE,
+	 "AdvSceneSwitcher.action.youtube.type.sendChatMessage"},
 };
 
 // The values are the ones used by the YouTube Data API
@@ -178,6 +180,28 @@ static void insertAdBreak(YouTubeConnection &connection,
 	SendYouTubeRequest(connection, YouTubeRequestMethod::POST,
 			   "/liveBroadcasts/cuepoint", {{"id", broadcastId}},
 			   body.dump());
+}
+
+static void sendChatMessage(YouTubeConnection &connection,
+			    const YouTubeBroadcastInfo &broadcast,
+			    const std::string &message)
+{
+	if (broadcast.liveChatId.empty()) {
+		blog(LOG_WARNING, "YouTube broadcast %s has no live chat",
+		     broadcast.id.c_str());
+		return;
+	}
+
+	const nlohmann::json body = {
+		{"snippet",
+		 {{"liveChatId", broadcast.liveChatId},
+		  {"type", "textMessageEvent"},
+		  {"textMessageDetails", {{"messageText", message}}}}},
+	};
+	SendYouTubeRequest(connection, YouTubeRequestMethod::POST,
+			   "/liveChat/messages", {{"part", "snippet"}},
+			   body.dump(-1, ' ', false,
+				     nlohmann::json::error_handler_t::replace));
 }
 
 static std::string createBroadcast(YouTubeConnection &connection,
@@ -408,6 +432,7 @@ bool MacroActionYouTube::PerformAction()
 	const auto thumbnail = action == Action::SET_THUMBNAIL
 				       ? GetThumbnailData()
 				       : std::nullopt;
+	const std::string chatMessage = _chatMessage;
 	SuspendLock suspendLock(*this);
 
 	const auto broadcast = broadcastSelection.GetInfo(*connection);
@@ -438,6 +463,9 @@ bool MacroActionYouTube::PerformAction()
 		if (thumbnail) {
 			uploadThumbnail(*connection, broadcast->id, *thumbnail);
 		}
+		break;
+	case Action::SEND_CHAT_MESSAGE:
+		sendChatMessage(*connection, *broadcast, chatMessage);
 		break;
 	case Action::CREATE_BROADCAST:
 		break;
@@ -485,6 +513,7 @@ bool MacroActionYouTube::Save(obs_data_t *obj) const
 	obs_data_set_bool(obj, "scheduleForLater", _scheduleForLater);
 	_scheduledStartIn.Save(obj, "scheduledStartIn");
 	_adBreakDuration.Save(obj, "adBreakDuration");
+	_chatMessage.Save(obj, "chatMessage");
 	return true;
 }
 
@@ -520,6 +549,7 @@ bool MacroActionYouTube::Load(obs_data_t *obj)
 	_scheduleForLater = obs_data_get_bool(obj, "scheduleForLater");
 	_scheduledStartIn.Load(obj, "scheduledStartIn");
 	_adBreakDuration.Load(obj, "adBreakDuration");
+	_chatMessage.Load(obj, "chatMessage");
 	return true;
 }
 
@@ -564,6 +594,7 @@ void MacroActionYouTube::ResolveVariablesToFixedValues()
 	_thumbnail.ResolveVariables();
 	_scheduledStartIn.ResolveVariables();
 	_adBreakDuration.ResolveVariables();
+	_chatMessage.ResolveVariables();
 }
 
 static YouTubeRequestResult
@@ -661,6 +692,7 @@ MacroActionYouTubeEdit::MacroActionYouTubeEdit(
 		  "AdvSceneSwitcher.action.youtube.create.bindToObsStreamKey"))),
 	  _adBreakSettings(new QWidget(this)),
 	  _adBreakDuration(new DurationSelection(this)),
+	  _chatMessage(new VariableTextEdit(this)),
 	  _connectionWarning(new QLabel(this))
 {
 	populateActionSelection(_actions);
@@ -709,6 +741,8 @@ MacroActionYouTubeEdit::MacroActionYouTubeEdit(
 	QWidget::connect(_adBreakDuration,
 			 SIGNAL(DurationChanged(const Duration &)), this,
 			 SLOT(AdBreakDurationChanged(const Duration &)));
+	QWidget::connect(_chatMessage, SIGNAL(textChanged()), this,
+			 SLOT(ChatMessageChanged()));
 	for (const auto checkBox :
 	     {_scheduleForLater, _autoStart, _autoStop, _dvr, _projection360,
 	      _madeForKids, _bindToObsStreamKey}) {
@@ -802,6 +836,7 @@ MacroActionYouTubeEdit::MacroActionYouTubeEdit(
 	layout->addWidget(_thumbnailSettings);
 	layout->addWidget(_createSettings);
 	layout->addWidget(_adBreakSettings);
+	layout->addWidget(_chatMessage);
 	layout->addWidget(_connectionWarning);
 	setLayout(layout);
 
@@ -842,6 +877,7 @@ void MacroActionYouTubeEdit::UpdateEntryData()
 	_madeForKids->setChecked(_entryData->_madeForKids);
 	_bindToObsStreamKey->setChecked(_entryData->_bindToObsStreamKey);
 	_adBreakDuration->SetDuration(_entryData->_adBreakDuration);
+	_chatMessage->setPlainText(_entryData->_chatMessage);
 	SetWidgetVisibility();
 	CheckConnection();
 }
@@ -980,6 +1016,14 @@ void MacroActionYouTubeEdit::AdBreakDurationChanged(const Duration &duration)
 	_entryData->_adBreakDuration = duration;
 }
 
+void MacroActionYouTubeEdit::ChatMessageChanged()
+{
+	GUARD_LOADING_AND_LOCK();
+	_entryData->_chatMessage = _chatMessage->toPlainText().toStdString();
+	adjustSize();
+	updateGeometry();
+}
+
 void MacroActionYouTubeEdit::CreateOptionsChanged()
 {
 	GUARD_LOADING_AND_LOCK();
@@ -1029,6 +1073,8 @@ void MacroActionYouTubeEdit::SetWidgetVisibility()
 	}
 	_createSettings->setVisible(isCreate);
 	_adBreakSettings->setVisible(isAdBreak);
+	_chatMessage->setVisible(action ==
+				 MacroActionYouTube::Action::SEND_CHAT_MESSAGE);
 	_scheduledStartIn->setEnabled(_entryData->_scheduleForLater);
 	_help->setVisible(isCreate || isStart || isAdBreak);
 	if (isCreate) {

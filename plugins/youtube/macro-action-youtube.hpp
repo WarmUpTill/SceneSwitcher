@@ -44,6 +44,7 @@ public:
 		SET_DESCRIPTION = 50,
 		INSERT_AD_BREAK = 60,
 		SET_THUMBNAIL = 70,
+		SEND_CHAT_MESSAGE = 80,
 	};
 
 	enum class ThumbnailSource {
@@ -75,6 +76,7 @@ public:
 	bool _scheduleForLater = false;
 	Duration _scheduledStartIn = 3600.0;
 	Duration _adBreakDuration = 30.0;
+	StringVariable _chatMessage = "";
 
 private:
 	void CreateBroadcast(YouTubeConnection &connection);
@@ -118,6 +120,7 @@ private slots:
 	void LatencyChanged(int);
 	void ScheduledStartInChanged(const Duration &);
 	void AdBreakDurationChanged(const Duration &);
+	void ChatMessageChanged();
 	void CreateOptionsChanged();
 	void CheckConnection();
 
@@ -154,6 +157,7 @@ private:
 	QCheckBox *_bindToObsStreamKey;
 	QWidget *_adBreakSettings;
 	DurationSelection *_adBreakDuration;
+	VariableTextEdit *_chatMessage;
 	QLabel *_connectionWarning;
 	QTimer _connectionCheckTimer;
 

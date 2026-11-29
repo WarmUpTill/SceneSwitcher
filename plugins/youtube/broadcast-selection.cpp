@@ -38,6 +38,7 @@ static YouTubeBroadcastInfo parseBroadcast(obs_data_t *item)
 		obs_data_get_string(snippet, "scheduledStartTime");
 	info.scheduledEndTime =
 		obs_data_get_string(snippet, "scheduledEndTime");
+	info.liveChatId = obs_data_get_string(snippet, "liveChatId");
 	info.lifeCycleStatus = obs_data_get_string(status, "lifeCycleStatus");
 	info.boundStreamId =
 		obs_data_get_string(contentDetails, "boundStreamId");
