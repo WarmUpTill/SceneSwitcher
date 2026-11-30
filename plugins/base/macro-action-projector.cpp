@@ -91,14 +91,14 @@ bool MacroActionProjector::PerformAction()
 			       "with invalid display selection");
 		return true;
 	}
-	if (_fullscreen && MonitorSetupChanged()) {
+	const int monitor = _fullscreen ? GetMonitor() : -1;
+	if (_fullscreen && monitor == -1) {
 		blog(LOG_INFO, "refusing to open fullscreen projector - "
 			       "monitor setup seems to have changed!");
 		return true;
 	}
 
-	obs_frontend_open_projector(type, _fullscreen ? _monitor : -1, "",
-				    name.c_str());
+	obs_frontend_open_projector(type, monitor, "", name.c_str());
 
 	return true;
 }
@@ -119,7 +119,7 @@ void MacroActionProjector::LogAction() const
 		      "scene \"%s\","
 		      "monitor %d",
 		      it->second.c_str(), _source.ToString(true).c_str(),
-		      _scene.ToString(true).c_str(), _monitor);
+		      _scene.ToString(true).c_str(), GetMonitor());
 	} else {
 		blog(LOG_WARNING, "ignored unknown projector action %d",
 		     static_cast<int>(_type));
@@ -187,23 +187,16 @@ void MacroActionProjector::SetMonitor(int idx)
 
 int MacroActionProjector::GetMonitor() const
 {
-	if (MonitorSetupChanged()) {
-		return -1;
+	if (_monitorName.empty()) {
+		return _monitor;
 	}
-	return _monitor;
+	// Screen order is not stable, e.g. when a display is turned on later
+	return GetMonitorNames().indexOf(QString::fromStdString(_monitorName));
 }
 
 bool MacroActionProjector::MonitorSetupChanged() const
 {
-	if (_monitorName.empty()) {
-		return false;
-	}
-	auto monitorNames = GetMonitorNames();
-	if (_monitor < 0 || _monitor >= monitorNames.size()) {
-		return true;
-	}
-	return monitorNames.at(_monitor) !=
-	       QString::fromStdString(_monitorName);
+	return !_monitorName.empty() && GetMonitor() == -1;
 }
 
 static void populateActionSelection(QComboBox *list)
