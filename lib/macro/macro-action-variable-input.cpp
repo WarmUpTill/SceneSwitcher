@@ -4,6 +4,8 @@
 #include "macro.hpp"
 #include "non-modal-dialog.hpp"
 
+#include <QFile>
+#include <QTextStream>
 #include <thread>
 
 namespace advss {
@@ -19,6 +21,9 @@ static bool registered = RegisterVariableActionGroup(
 		  "AdvSceneSwitcher.action.variable.type.environmentVariable",
 		  "AdvSceneSwitcher.action.variable.layout.environmentVariable",
 		  true},
+		 {Action::FILE_CONTENT,
+		  "AdvSceneSwitcher.action.variable.type.fileContent",
+		  "AdvSceneSwitcher.action.variable.layout.fileContent", true},
 	 },
 	 []() { return std::make_unique<VariableActionInput>(); },
 	 VariableActionInputEdit::Create});
@@ -96,6 +101,7 @@ void VariableActionInput::Save(obs_data_t *obj,
 	obs_data_set_int(obj, "inputType", static_cast<int>(_inputType));
 	_inputOptions.Save(obj, "inputOptions", "value");
 	_envVariableName.Save(obj, "environmentVariableName");
+	_filePath.Save(obj, "filePath");
 }
 
 void VariableActionInput::Load(obs_data_t *obj, MacroActionVariable &)
@@ -110,6 +116,7 @@ void VariableActionInput::Load(obs_data_t *obj, MacroActionVariable &)
 		static_cast<ValueInputType>(obs_data_get_int(obj, "inputType"));
 	_inputOptions.Load(obj, "inputOptions", "value");
 	_envVariableName.Load(obj, "environmentVariableName");
+	_filePath.Load(obj, "filePath");
 }
 
 void VariableActionInput::ResolveVariables()
@@ -118,6 +125,7 @@ void VariableActionInput::ResolveVariables()
 	_inputPlaceholder.ResolveVariables();
 	_inputOptions.ResolveVariables();
 	_envVariableName.ResolveVariables();
+	_filePath.ResolveVariables();
 }
 
 bool VariableActionInput::AskForUserInput(MacroActionVariable &action,
@@ -153,6 +161,17 @@ bool VariableActionInput::AskForUserInput(MacroActionVariable &action,
 	return true;
 }
 
+void VariableActionInput::ReadFileContent(Variable &var) const
+{
+	QFile file(QString::fromStdString(_filePath));
+	if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+		blog(LOG_WARNING, "failed to read file \"%s\" into variable",
+		     _filePath.c_str());
+		return;
+	}
+	var.SetValue(QTextStream(&file).readAll().toStdString());
+}
+
 bool VariableActionInput::Perform(MacroActionVariable &action,
 				  MacroActionVariable::Action type,
 				  Variable &var)
@@ -167,6 +186,9 @@ bool VariableActionInput::Perform(MacroActionVariable &action,
 		}
 		return true;
 	}
+	case Action::FILE_CONTENT:
+		ReadFileContent(var);
+		return true;
 	default:
 		return true;
 	}
@@ -189,7 +211,8 @@ VariableActionInputEdit::VariableActionInputEdit(
 	  _inputType(new QComboBox(this)),
 	  _inputTypeHelp(new HelpIcon("", this)),
 	  _inputOptions(new StringListEdit(this)),
-	  _envVariable(new VariableLineEdit(this))
+	  _envVariable(new VariableLineEdit(this)),
+	  _filePath(new FileSelection(FileSelection::Type::READ, this))
 {
 	_inputPrompt->setSizePolicy(QSizePolicy::MinimumExpanding,
 				    QSizePolicy::Preferred);
@@ -221,6 +244,8 @@ VariableActionInputEdit::VariableActionInputEdit(
 			 SLOT(InputOptionsChanged(const StringList &)));
 	QWidget::connect(_envVariable, SIGNAL(editingFinished()), this,
 			 SLOT(EnvVariableChanged()));
+	QWidget::connect(_filePath, SIGNAL(PathChanged(const QString &)), this,
+			 SLOT(FilePathChanged(const QString &)));
 
 	const std::unordered_map<std::string, QWidget *> widgetPlaceholders = {
 		{"{{useCustomPrompt}}", _useCustomPrompt},
@@ -268,7 +293,8 @@ VariableActionInputEdit::Create(QWidget *parent,
 std::unordered_map<std::string, QWidget *>
 VariableActionInputEdit::GetInlineWidgets()
 {
-	return {{"{{envVariableName}}", _envVariable}};
+	return {{"{{envVariableName}}", _envVariable},
+		{"{{filePath}}", _filePath}};
 }
 
 void VariableActionInputEdit::UpdateEntryData()
@@ -286,6 +312,7 @@ void VariableActionInputEdit::UpdateEntryData()
 		_inputType->findData(static_cast<int>(_data->_inputType)));
 	_inputOptions->SetStringList(_data->_inputOptions);
 	_envVariable->setText(_data->_envVariableName);
+	_filePath->SetPath(_data->_filePath);
 	_loading = false;
 }
 
@@ -385,6 +412,12 @@ void VariableActionInputEdit::EnvVariableChanged()
 {
 	GUARD_LOADING_AND_LOCK();
 	_data->_envVariableName = _envVariable->text().toStdString();
+}
+
+void VariableActionInputEdit::FilePathChanged(const QString &path)
+{
+	GUARD_LOADING_AND_LOCK();
+	_data->_filePath = path.toStdString();
 }
 
 } // namespace advss
