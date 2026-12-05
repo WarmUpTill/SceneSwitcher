@@ -79,6 +79,7 @@ public:
 		JSON_ARRAY_LENGTH,
 		SET_JSON_FIELD,
 		FORMAT_NUMBER,
+		FILE_CONTENT,
 	};
 
 	Action _action = Action::SET_VALUE;

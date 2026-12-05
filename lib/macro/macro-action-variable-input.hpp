@@ -1,4 +1,5 @@
 #pragma once
+#include "file-selection.hpp"
 #include "macro-action-variable-group.hpp"
 #include "string-list.hpp"
 #include "value-input.hpp"
@@ -30,9 +31,11 @@ public:
 #else
 	StringVariable _envVariableName = "HOME";
 #endif
+	StringVariable _filePath = "";
 
 private:
 	bool AskForUserInput(MacroActionVariable &, Variable &);
+	void ReadFileContent(Variable &) const;
 };
 
 class VariableActionInputEdit : public VariableActionGroupEdit {
@@ -56,6 +59,7 @@ private slots:
 	void InputTypeChanged(int);
 	void InputOptionsChanged(const StringList &);
 	void EnvVariableChanged();
+	void FilePathChanged(const QString &);
 
 private:
 	VariableActionInput *_data;
@@ -73,6 +77,7 @@ private:
 	HelpIcon *_inputTypeHelp;
 	StringListEdit *_inputOptions;
 	VariableLineEdit *_envVariable;
+	FileSelection *_filePath;
 };
 
 } // namespace advss
