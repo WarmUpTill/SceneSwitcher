@@ -138,40 +138,70 @@ static const std::unordered_map<HotkeyType, long> keyTable = {
 	{HotkeyType::Key_NumpadEnter, VK_RETURN},
 };
 
+// Without this flag e.g. arrows are indistinguishable from numpad keys
+static bool isExtendedKey(HotkeyType key)
+{
+	switch (key) {
+	case HotkeyType::Key_Control_R:
+	case HotkeyType::Key_Alt_R:
+	case HotkeyType::Key_Win_L:
+	case HotkeyType::Key_Win_R:
+	case HotkeyType::Key_Apps:
+	case HotkeyType::Key_NumLock:
+	case HotkeyType::Key_PrintScreen:
+	case HotkeyType::Key_Insert:
+	case HotkeyType::Key_Delete:
+	case HotkeyType::Key_PageUP:
+	case HotkeyType::Key_PageDown:
+	case HotkeyType::Key_Home:
+	case HotkeyType::Key_End:
+	case HotkeyType::Key_Left:
+	case HotkeyType::Key_Up:
+	case HotkeyType::Key_Right:
+	case HotkeyType::Key_Down:
+	case HotkeyType::Key_NumpadDivide:
+	case HotkeyType::Key_NumpadEnter:
+		return true;
+	default:
+		return false;
+	}
+}
+
+static void sendKey(HotkeyType key, bool release)
+{
+	auto it = keyTable.find(key);
+	if (it == keyTable.end()) {
+		return;
+	}
+
+	const auto vk = (UINT)it->second;
+	INPUT ip = {};
+	ip.type = INPUT_KEYBOARD;
+	ip.ki.wVk = (WORD)vk;
+	ip.ki.wScan = (WORD)MapVirtualKey(vk, MAPVK_VK_TO_VSC);
+	if (isExtendedKey(key)) {
+		ip.ki.dwFlags |= KEYEVENTF_EXTENDEDKEY;
+	}
+	if (release) {
+		ip.ki.dwFlags |= KEYEVENTF_KEYUP;
+	}
+	SendInput(1, &ip, sizeof(INPUT));
+}
+
 void PressKeys(const std::vector<HotkeyType> &keys, int duration)
 {
 	const int repeatInterval = 100;
 
-	INPUT ip;
-	ip.type = INPUT_KEYBOARD;
-	ip.ki.wScan = 0;
-	ip.ki.time = 0;
-	ip.ki.dwExtraInfo = 0;
-
 	for (int cur = 0; cur < duration; cur += repeatInterval) {
-		// Press keys
-		ip.ki.dwFlags = 0;
 		for (const auto &key : keys) {
-			auto it = keyTable.find(key);
-			if (it == keyTable.end()) {
-				continue;
-			}
-			ip.ki.wVk = (WORD)it->second;
-			SendInput(1, &ip, sizeof(INPUT));
+			sendKey(key, false);
 		}
 		// When instantly releasing the key presses OBS might miss them
 		Sleep(repeatInterval);
 	}
 
-	// Release keys
-	ip.ki.dwFlags = KEYEVENTF_KEYUP;
 	for (const auto &key : keys) {
-		auto it = keyTable.find(key);
-		if (it == keyTable.end()) {
-			continue;
-		}
-		ip.ki.wVk = (WORD)it->second;
-		SendInput(1, &ip, sizeof(INPUT));
+		sendKey(key, true);
 	}
 }
 
