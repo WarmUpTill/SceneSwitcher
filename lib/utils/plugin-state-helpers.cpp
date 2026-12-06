@@ -5,6 +5,8 @@
 
 #include "obs-frontend-api.h"
 
+#include <QTimer>
+
 namespace advss {
 
 static std::mutex initMutex;
@@ -18,19 +20,24 @@ bool loadingFinished = false;
 
 static std::vector<std::function<void()>> &getFinishLoadSteps();
 
+static void runFinishLoadSteps()
+{
+	std::lock_guard<std::mutex> lock(finishLoadMutex);
+	for (const auto &step : getFinishLoadSteps()) {
+		step();
+	}
+	getFinishLoadSteps().clear();
+	loadingFinished = true;
+}
+
 static bool setup()
 {
 	static auto handleEvent = [](enum obs_frontend_event event, void *) {
 		switch (event) {
-		case OBS_FRONTEND_EVENT_FINISHED_LOADING: {
-			std::lock_guard<std::mutex> lock(finishLoadMutex);
-			for (const auto &step : getFinishLoadSteps()) {
-				step();
-			}
-			getFinishLoadSteps().clear();
-			loadingFinished = true;
+		case OBS_FRONTEND_EVENT_FINISHED_LOADING:
+			// Nested event loops inside OBS's event dispatch can crash OBS
+			QTimer::singleShot(0, runFinishLoadSteps);
 			break;
-		}
 		default:
 			break;
 		};
