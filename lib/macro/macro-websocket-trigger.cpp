@@ -17,11 +17,13 @@ static bool setup();
 static bool setupDone = setup();
 static void receiveRunMacroMessage(obs_data_t *data, obs_data_t *response);
 static void receiveSetVariablesMessage(obs_data_t *data, obs_data_t *);
+static void receiveGetVariablesMessage(obs_data_t *data, obs_data_t *response);
 static void sendMacroFinishedEvent(const Macro &macro,
 				   const Macro::RunResult &result, bool match);
 
 static const char *runMacroMessage = "AdvancedSceneSwitcherRunMacro";
 static const char *setVariablesMessage = "AdvancedSceneSwitcherSetVariables";
+static const char *getVariablesMessage = "AdvancedSceneSwitcherGetVariables";
 static const char *macroFinishedEvent = "AdvancedSceneSwitcherMacroFinished";
 
 static std::mutex clientRunIdsMutex;
@@ -34,6 +36,8 @@ static bool setup()
 					 receiveRunMacroMessage);
 		RegisterWebsocketRequest(setVariablesMessage,
 					 receiveSetVariablesMessage);
+		RegisterWebsocketRequest(getVariablesMessage,
+					 receiveGetVariablesMessage);
 		AddMacroRunFinishedCallback(sendMacroFinishedEvent);
 	});
 	return true;
@@ -166,6 +170,61 @@ static void receiveSetVariablesMessage(obs_data_t *data, obs_data_t *)
 	}
 
 	setVariables(data);
+}
+
+static void addVariableToArray(obs_data_array_t *array, const Variable &var)
+{
+	OBSDataAutoRelease item = obs_data_create();
+	obs_data_set_string(item, "name", var.Name().c_str());
+	obs_data_set_string(item, "value", var.Value().c_str());
+	obs_data_array_push_back(array, item);
+}
+
+static void addAllVariablesToArray(obs_data_array_t *array)
+{
+	for (const auto &item : GetVariables()) {
+		const auto var = std::static_pointer_cast<Variable>(item);
+		addVariableToArray(array, *var);
+	}
+}
+
+static void addRequestedVariablesToArray(obs_data_t *data,
+					 obs_data_array_t *array)
+{
+	OBSDataArrayAutoRelease requested =
+		obs_data_get_array(data, "variables");
+	size_t count = obs_data_array_count(requested);
+	for (size_t i = 0; i < count; i++) {
+		OBSDataAutoRelease item = obs_data_array_item(requested, i);
+		if (!obs_data_has_user_value(item, "name")) {
+			blog(LOG_INFO,
+			     "ignoring invalid variable entry in \"%s\" websocket message (missing \"name\")",
+			     getVariablesMessage);
+			continue;
+		}
+
+		auto varName = obs_data_get_string(item, "name");
+		auto var = GetWeakVariableByName(varName).lock();
+		if (!var) {
+			blog(LOG_INFO,
+			     "ignoring invalid variable name \"%s\" in \"%s\" websocket message",
+			     varName, getVariablesMessage);
+			continue;
+		}
+
+		addVariableToArray(array, *var);
+	}
+}
+
+static void receiveGetVariablesMessage(obs_data_t *data, obs_data_t *response)
+{
+	OBSDataArrayAutoRelease variables = obs_data_array_create();
+	if (obs_data_has_user_value(data, "variables")) {
+		addRequestedVariablesToArray(data, variables);
+	} else {
+		addAllVariablesToArray(variables);
+	}
+	obs_data_set_array(response, "variables", variables);
 }
 
 } // namespace advss
