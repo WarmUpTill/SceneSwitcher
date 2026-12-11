@@ -6,7 +6,11 @@
 #include <obs-module.h>
 #include <obs.hpp>
 
+#include <algorithm>
+#include <chrono>
+#include <filesystem>
 #include <mutex>
+#include <thread>
 #include <unordered_set>
 
 #include <QDir>
@@ -113,13 +117,37 @@ static bool createScriptFile(const char *settingsFile, const char *content)
 	return true;
 }
 
+// Python only rescans import dirs on mtime change, so new files can be missed
+static void bumpDirectoryModificationTime(const std::string &filePath)
+{
+	static std::mutex mutex;
+	static std::filesystem::file_time_type lastTime;
+	std::lock_guard<std::mutex> lock(mutex);
+
+	const auto dir = std::filesystem::u8path(filePath).parent_path();
+	std::error_code ec;
+	const auto currentTime = std::filesystem::last_write_time(dir, ec);
+	if (ec) {
+		vblog(LOG_INFO, "failed to get modification time of %s",
+		      dir.u8string().c_str());
+		return;
+	}
+
+	const auto newTime =
+		std::max(currentTime, lastTime) + std::chrono::milliseconds(1);
+	std::filesystem::last_write_time(dir, newTime, ec);
+	if (ec) {
+		vblog(LOG_INFO, "failed to set modification time of %s",
+		      dir.u8string().c_str());
+		return;
+	}
+	lastTime = newTime;
+}
+
 InlineScript::InlineScript() : _instanceId(_instanceIdCounter++)
 {
-	{
-		std::lock_guard<std::mutex> lock(instancesMutex);
-		instances.insert(this);
-	}
-	Setup();
+	std::lock_guard<std::mutex> lock(instancesMutex);
+	instances.insert(this);
 }
 
 InlineScript::InlineScript(const InlineScript &other)
@@ -384,19 +412,44 @@ void InlineScript::SetupInline()
 		_language == OBS_SCRIPT_LANG_PYTHON ? _textPython : _textLUA;
 	const auto scriptText = preprocessScriptText(text, _language, GetID());
 
+	if (!CreateTempScript(scriptText)) {
+		return;
+	}
+
+	if (_language == OBS_SCRIPT_LANG_PYTHON && _script &&
+	    !OBSScriptLoaded(_script.get())) {
+		blog(LOG_INFO,
+		     "failed to load temporary Python script, retrying");
+		_script.reset();
+		// In case the mtime bump failed, let the timestamp advance
+		std::this_thread::sleep_for(std::chrono::milliseconds(20));
+		if (!CreateTempScript(scriptText)) {
+			return;
+		}
+	}
+
+	_lastResolvedText = text;
+}
+
+bool InlineScript::CreateTempScript(const std::string &scriptText)
+{
 	auto path_ = getScriptTempFilePath(_language);
 	if (!path_) {
-		return;
+		return false;
 	}
 
 	auto path = GetLUACompatiblePath(*path_);
 	if (!createScriptFile(path.c_str(), scriptText.c_str())) {
-		return;
+		return false;
+	}
+
+	if (_language == OBS_SCRIPT_LANG_PYTHON) {
+		bumpDirectoryModificationTime(path);
 	}
 
 	_script = std::unique_ptr<obs_script_t, ScriptDeleter>(
 		CreateOBSScript(path.c_str(), nullptr), {path});
-	_lastResolvedText = text;
+	return true;
 }
 
 void InlineScript::Setup()
