@@ -6,6 +6,9 @@
 #include <obs-module.h>
 #include <obs.hpp>
 
+#include <algorithm>
+#include <chrono>
+#include <filesystem>
 #include <mutex>
 #include <unordered_set>
 
@@ -111,6 +114,33 @@ static bool createScriptFile(const char *settingsFile, const char *content)
 	out << content;
 
 	return true;
+}
+
+// Python only rescans import dirs on mtime change, so new files can be missed
+static void bumpDirectoryModificationTime(const std::string &filePath)
+{
+	static std::mutex mutex;
+	static std::filesystem::file_time_type lastTime;
+	std::lock_guard<std::mutex> lock(mutex);
+
+	const auto dir = std::filesystem::u8path(filePath).parent_path();
+	std::error_code ec;
+	const auto currentTime = std::filesystem::last_write_time(dir, ec);
+	if (ec) {
+		vblog(LOG_INFO, "failed to get modification time of %s",
+		      dir.u8string().c_str());
+		return;
+	}
+
+	const auto newTime =
+		std::max(currentTime, lastTime) + std::chrono::milliseconds(1);
+	std::filesystem::last_write_time(dir, newTime, ec);
+	if (ec) {
+		vblog(LOG_INFO, "failed to set modification time of %s",
+		      dir.u8string().c_str());
+		return;
+	}
+	lastTime = newTime;
 }
 
 InlineScript::InlineScript() : _instanceId(_instanceIdCounter++)
@@ -392,6 +422,10 @@ void InlineScript::SetupInline()
 	auto path = GetLUACompatiblePath(*path_);
 	if (!createScriptFile(path.c_str(), scriptText.c_str())) {
 		return;
+	}
+
+	if (_language == OBS_SCRIPT_LANG_PYTHON) {
+		bumpDirectoryModificationTime(path);
 	}
 
 	_script = std::unique_ptr<obs_script_t, ScriptDeleter>(
