@@ -41,6 +41,7 @@ private:
 	void Setup();
 	void SetupFile();
 	void SetupInline();
+	bool CreateTempScript(const std::string &scriptText);
 	std::string GetID() const;
 
 	Type _type = INLINE;

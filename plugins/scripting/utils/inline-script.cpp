@@ -10,6 +10,7 @@
 #include <chrono>
 #include <filesystem>
 #include <mutex>
+#include <thread>
 #include <unordered_set>
 
 #include <QDir>
@@ -414,14 +415,35 @@ void InlineScript::SetupInline()
 		_language == OBS_SCRIPT_LANG_PYTHON ? _textPython : _textLUA;
 	const auto scriptText = preprocessScriptText(text, _language, GetID());
 
+	if (!CreateTempScript(scriptText)) {
+		return;
+	}
+
+	if (_language == OBS_SCRIPT_LANG_PYTHON && _script &&
+	    !OBSScriptLoaded(_script.get())) {
+		blog(LOG_INFO,
+		     "failed to load temporary Python script, retrying");
+		_script.reset();
+		// In case the mtime bump failed, let the timestamp advance
+		std::this_thread::sleep_for(std::chrono::milliseconds(20));
+		if (!CreateTempScript(scriptText)) {
+			return;
+		}
+	}
+
+	_lastResolvedText = text;
+}
+
+bool InlineScript::CreateTempScript(const std::string &scriptText)
+{
 	auto path_ = getScriptTempFilePath(_language);
 	if (!path_) {
-		return;
+		return false;
 	}
 
 	auto path = GetLUACompatiblePath(*path_);
 	if (!createScriptFile(path.c_str(), scriptText.c_str())) {
-		return;
+		return false;
 	}
 
 	if (_language == OBS_SCRIPT_LANG_PYTHON) {
@@ -430,7 +452,7 @@ void InlineScript::SetupInline()
 
 	_script = std::unique_ptr<obs_script_t, ScriptDeleter>(
 		CreateOBSScript(path.c_str(), nullptr), {path});
-	_lastResolvedText = text;
+	return true;
 }
 
 void InlineScript::Setup()

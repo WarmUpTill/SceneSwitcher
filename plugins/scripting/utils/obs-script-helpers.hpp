@@ -18,6 +18,7 @@ namespace advss {
 
 obs_script_t *CreateOBSScript(const char *path, obs_data_t *settings);
 void DestroyOBSScript(obs_script_t *script);
+bool OBSScriptLoaded(const obs_script_t *script);
 std::string GetLUACompatiblePath(const std::string &path);
 
 } // namespace advss

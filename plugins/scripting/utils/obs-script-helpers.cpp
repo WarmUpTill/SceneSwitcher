@@ -17,9 +17,11 @@ static const char *libName =
 
 typedef obs_script_t *(*obs_script_create_t)(const char *, obs_data_t *);
 typedef void (*obs_script_destroy_t)(obs_script_t *);
+typedef bool (*obs_script_loaded_t)(const obs_script_t *);
 
 obs_script_create_t obs_script_create = nullptr;
 obs_script_destroy_t obs_script_destroy = nullptr;
+obs_script_loaded_t obs_script_loaded = nullptr;
 
 static bool setup()
 {
@@ -37,6 +39,13 @@ static bool setup()
 	if (!obs_script_destroy) {
 		blog(LOG_WARNING,
 		     "could not resolve obs_script_destroy symbol!");
+	}
+
+	obs_script_loaded =
+		(obs_script_loaded_t)scriptingLib.resolve("obs_script_loaded");
+	if (!obs_script_loaded) {
+		blog(LOG_WARNING,
+		     "could not resolve obs_script_loaded symbol!");
 	}
 
 	return true;
@@ -57,6 +66,14 @@ void DestroyOBSScript(obs_script_t *script)
 		return;
 	}
 	obs_script_destroy(script);
+}
+
+bool OBSScriptLoaded(const obs_script_t *script)
+{
+	if (!obs_script_loaded) {
+		return true;
+	}
+	return obs_script_loaded(script);
 }
 
 std::string GetLUACompatiblePath(const std::string &path)
