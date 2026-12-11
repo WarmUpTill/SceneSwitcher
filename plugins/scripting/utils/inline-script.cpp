@@ -146,11 +146,8 @@ static void bumpDirectoryModificationTime(const std::string &filePath)
 
 InlineScript::InlineScript() : _instanceId(_instanceIdCounter++)
 {
-	{
-		std::lock_guard<std::mutex> lock(instancesMutex);
-		instances.insert(this);
-	}
-	Setup();
+	std::lock_guard<std::mutex> lock(instancesMutex);
+	instances.insert(this);
 }
 
 InlineScript::InlineScript(const InlineScript &other)
