@@ -90,6 +90,11 @@ SpeechRecognizer::~SpeechRecognizer()
 	}
 }
 
+static double msSince(uint64_t startNs)
+{
+	return (double)(os_gettime_ns() - startNs) / 1000000.0;
+}
+
 static bool loadGgmlBackends()
 {
 	// Needed for ggml built with GGML_BACKEND_DL
@@ -137,6 +142,8 @@ bool SpeechRecognizer::LoadModel(const std::string &modelPath)
 
 	whisper_log_set(whisperLogCallback, nullptr);
 
+	const uint64_t loadStart = os_gettime_ns();
+
 	if (!loadGgmlBackends()) {
 		return false;
 	}
@@ -153,6 +160,8 @@ bool SpeechRecognizer::LoadModel(const std::string &modelPath)
 		     modelPath.c_str());
 		return false;
 	}
+	blog(LOG_INFO, "loaded whisper model in %.0f ms: %s",
+	     msSince(loadStart), modelPath.c_str());
 	return true;
 }
 
@@ -416,6 +425,7 @@ void SpeechRecognizer::InferenceLoop()
 					     (float)whisperSampleRate * 50.0f));
 
 		int rc = -1;
+		const uint64_t inferenceStart = os_gettime_ns();
 		try {
 			rc = whisper_full(_ctx, params, buffer.data(),
 					  (int)buffer.size());
@@ -428,6 +438,10 @@ void SpeechRecognizer::InferenceLoop()
 			     "unknown exception during whisper_full");
 			continue;
 		}
+		vblog(LOG_INFO,
+		      "whisper inference took %.0f ms for %.1f s of audio",
+		      msSince(inferenceStart),
+		      (double)buffer.size() / whisperSampleRate);
 		if (rc != 0) {
 			blog(LOG_WARNING, "whisper_full returned %d", rc);
 			continue;
