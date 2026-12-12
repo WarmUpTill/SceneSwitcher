@@ -7,6 +7,7 @@
 #include <media-io/audio-resampler.h>
 #include <util/platform.h>
 
+#include <ggml-backend.h>
 #include <whisper.h>
 
 namespace advss {
@@ -89,6 +90,24 @@ SpeechRecognizer::~SpeechRecognizer()
 	}
 }
 
+static bool loadGgmlBackends()
+{
+	// Needed for ggml built with GGML_BACKEND_DL
+	static std::once_flag once;
+	std::call_once(once, []() {
+		if (ggml_backend_reg_count() == 0) {
+			ggml_backend_load_all();
+		}
+	});
+
+	// whisper aborts without a CPU device
+	if (!ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_CPU)) {
+		blog(LOG_WARNING, "no ggml CPU backend available");
+		return false;
+	}
+	return true;
+}
+
 static whisper_context *initWhisper(const std::string &modelPath, bool useGpu)
 {
 	whisper_context_params cparams = whisper_context_default_params();
@@ -117,6 +136,10 @@ bool SpeechRecognizer::LoadModel(const std::string &modelPath)
 	}
 
 	whisper_log_set(whisperLogCallback, nullptr);
+
+	if (!loadGgmlBackends()) {
+		return false;
+	}
 
 	const bool useGpu = _useGpu;
 	_ctx = initWhisper(modelPath, useGpu);
