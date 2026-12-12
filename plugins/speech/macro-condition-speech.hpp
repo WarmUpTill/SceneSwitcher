@@ -75,6 +75,9 @@ public:
 	void SetNoContext(bool noContext);
 	bool GetNoContext() const { return _noContext; }
 
+	void SetTemperatureFallback(bool fallback);
+	bool GetTemperatureFallback() const { return _temperatureFallback; }
+
 	void SetListenWhenMuted(bool listen);
 	bool GetListenWhenMuted() const { return _listenWhenMuted; }
 
@@ -99,6 +102,7 @@ private:
 	DoubleVariable _vadEnergyThreshold = 1e-4;
 	bool _suppressNonSpeechTokens = true;
 	bool _noContext = true;
+	bool _temperatureFallback = false;
 	bool _listenWhenMuted = false;
 	bool _useGpu = true;
 
@@ -140,6 +144,7 @@ private slots:
 	void VadEnergyThresholdChanged(const NumberVariable<double> &);
 	void SuppressNonSpeechTokensChanged(int);
 	void NoContextChanged(int);
+	void TemperatureFallbackChanged(int);
 	void ListenWhenMutedChanged(int);
 	void UseGpuChanged(int);
 
@@ -169,6 +174,8 @@ private:
 	HelpIcon *_suppressHelp;
 	QCheckBox *_noContext;
 	HelpIcon *_noContextHelp;
+	QCheckBox *_temperatureFallback;
+	HelpIcon *_temperatureFallbackHelp;
 	QCheckBox *_listenWhenMuted;
 	QCheckBox *_useGpu;
 
