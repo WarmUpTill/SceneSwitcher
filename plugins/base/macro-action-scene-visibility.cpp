@@ -254,6 +254,12 @@ static void onTransitionDone(void *data, calldata_t *)
 	static_cast<TransitionWaitItem *>(data)->markDone();
 }
 
+static bool sceneOfItemIsActive(obs_sceneitem_t *item)
+{
+	return obs_source_active(
+		obs_scene_get_source(obs_sceneitem_get_scene(item)));
+}
+
 static void waitForSceneItemTransitions(
 	std::atomic<int> &pendingCount,
 	const std::vector<std::unique_ptr<TransitionWaitItem>> &waitItems,
@@ -270,6 +276,10 @@ static void waitForSceneItemTransitions(
 		// case transition_stop never fires, so we poll.
 		for (const auto &wi : waitItems) {
 			if (wi->done) {
+				continue;
+			}
+			if (!sceneOfItemIsActive(wi->sceneItem)) {
+				wi->markDone();
 				continue;
 			}
 			obs_source_t *current = obs_sceneitem_get_transition(
@@ -330,7 +340,7 @@ bool MacroActionSceneVisibility::PerformAction()
 		auto *source = setSceneItemVisibility(
 			item, _updateTransition, _transition.GetTransition(),
 			_updateDuration, _duration, _action);
-		if (!source) {
+		if (!source || !sceneOfItemIsActive(item)) {
 			continue;
 		}
 
