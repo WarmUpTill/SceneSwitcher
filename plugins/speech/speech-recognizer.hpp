@@ -36,6 +36,7 @@ public:
 	void SetVadEnergyThreshold(float threshold);
 	void SetSuppressNonSpeechTokens(bool suppress);
 	void SetNoContext(bool noContext);
+	void SetTemperatureFallback(bool fallback);
 	void SetListenWhenMuted(bool listen);
 	void SetUseGpu(bool useGpu);
 
@@ -73,6 +74,7 @@ private:
 	bool _translate = false;
 	bool _suppressNonSpeechTokens = true;
 	bool _noContext = true;
+	bool _temperatureFallback = false;
 	bool _listenWhenMuted = false;
 	std::atomic_bool _useGpu{true};
 

@@ -10,6 +10,8 @@
 #include <ggml-backend.h>
 #include <whisper.h>
 
+#include <algorithm>
+
 namespace advss {
 
 // Ignore configured log level until after loading is complete to ensure we
@@ -61,6 +63,9 @@ static constexpr double stepDurationSeconds = 1.0;
 // for the next run.
 // I guess repeating something is better than potentially missing stuff.
 static constexpr double keepDurationSeconds = 0.2;
+
+// Smaller values make whisper repeat phrases, larger ones are slow on CPU
+static constexpr int minAudioCtx = 512;
 
 SpeechRecognizer::SpeechRecognizer()
 {
@@ -264,6 +269,12 @@ void SpeechRecognizer::SetNoContext(bool noContext)
 	_noContext = noContext;
 }
 
+void SpeechRecognizer::SetTemperatureFallback(bool fallback)
+{
+	std::lock_guard<std::mutex> lock(_inferenceMutex);
+	_temperatureFallback = fallback;
+}
+
 void SpeechRecognizer::SetListenWhenMuted(bool listen)
 {
 	_listenWhenMuted = listen;
@@ -379,6 +390,7 @@ void SpeechRecognizer::InferenceLoop()
 		bool translate;
 		bool suppressNonSpeechTokens;
 		bool noContext;
+		bool temperatureFallback;
 
 		{
 			std::unique_lock<std::mutex> lock(_inferenceMutex);
@@ -394,6 +406,7 @@ void SpeechRecognizer::InferenceLoop()
 			translate = _translate;
 			suppressNonSpeechTokens = _suppressNonSpeechTokens;
 			noContext = _noContext;
+			temperatureFallback = _temperatureFallback;
 		}
 
 		if (buffer.empty()) {
@@ -418,11 +431,14 @@ void SpeechRecognizer::InferenceLoop()
 		params.single_segment = false;
 		params.suppress_nst = suppressNonSpeechTokens;
 		params.no_context = noContext;
-
-		// Limit the encoder to the actual audio length
+		// Fallback re-decoding adds seconds of latency
+		if (!temperatureFallback) {
+			params.temperature_inc = 0.0f;
+		}
 		params.audio_ctx =
-			std::min(1500, (int)((float)buffer.size() /
-					     (float)whisperSampleRate * 50.0f));
+			std::clamp((int)((float)buffer.size() /
+					 (float)whisperSampleRate * 50.0f),
+				   minAudioCtx, 1500);
 
 		int rc = -1;
 		const uint64_t inferenceStart = os_gettime_ns();

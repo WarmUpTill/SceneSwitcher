@@ -136,6 +136,12 @@ void MacroConditionSpeech::SetNoContext(bool noContext)
 	_recognizer.SetNoContext(noContext);
 }
 
+void MacroConditionSpeech::SetTemperatureFallback(bool fallback)
+{
+	_temperatureFallback = fallback;
+	_recognizer.SetTemperatureFallback(fallback);
+}
+
 void MacroConditionSpeech::SetListenWhenMuted(bool listen)
 {
 	_listenWhenMuted = listen;
@@ -267,6 +273,7 @@ bool MacroConditionSpeech::Save(obs_data_t *obj) const
 	obs_data_set_bool(obj, "suppressNonSpeechTokens",
 			  _suppressNonSpeechTokens);
 	obs_data_set_bool(obj, "noContext", _noContext);
+	obs_data_set_bool(obj, "temperatureFallback", _temperatureFallback);
 	obs_data_set_bool(obj, "listenWhenMuted", _listenWhenMuted);
 	obs_data_set_bool(obj, "useGpu", _useGpu);
 	return true;
@@ -289,6 +296,7 @@ bool MacroConditionSpeech::Load(obs_data_t *obj)
 	_suppressNonSpeechTokens =
 		obs_data_get_bool(obj, "suppressNonSpeechTokens");
 	_noContext = obs_data_get_bool(obj, "noContext");
+	_temperatureFallback = obs_data_get_bool(obj, "temperatureFallback");
 	_listenWhenMuted = obs_data_get_bool(obj, "listenWhenMuted");
 	_useGpu = obs_data_get_bool(obj, "useGpu");
 	_recognizer.SetNThreads((int)_nThreads);
@@ -297,6 +305,7 @@ bool MacroConditionSpeech::Load(obs_data_t *obj)
 	_recognizer.SetVadEnergyThreshold((float)(double)_vadEnergyThreshold);
 	_recognizer.SetSuppressNonSpeechTokens(_suppressNonSpeechTokens);
 	_recognizer.SetNoContext(_noContext);
+	_recognizer.SetTemperatureFallback(_temperatureFallback);
 	_recognizer.SetListenWhenMuted(_listenWhenMuted);
 	_recognizer.SetUseGpu(_useGpu);
 	RebuildRecognizer();
@@ -377,6 +386,14 @@ MacroConditionSpeechEdit::MacroConditionSpeechEdit(
 		  obs_module_text(
 			  "AdvSceneSwitcher.condition.speech.advanced.noContext.help"),
 		  this)),
+	  _temperatureFallback(new QCheckBox(
+		  obs_module_text(
+			  "AdvSceneSwitcher.condition.speech.advanced.temperatureFallback"),
+		  this)),
+	  _temperatureFallbackHelp(new HelpIcon(
+		  obs_module_text(
+			  "AdvSceneSwitcher.condition.speech.advanced.temperatureFallback.help"),
+		  this)),
 	  _listenWhenMuted(new QCheckBox(
 		  obs_module_text(
 			  "AdvSceneSwitcher.condition.speech.advanced.listenWhenMuted"),
@@ -435,6 +452,8 @@ MacroConditionSpeechEdit::MacroConditionSpeechEdit(
 			 this, SLOT(SuppressNonSpeechTokensChanged(int)));
 	QWidget::connect(_noContext, SIGNAL(stateChanged(int)), this,
 			 SLOT(NoContextChanged(int)));
+	QWidget::connect(_temperatureFallback, SIGNAL(stateChanged(int)), this,
+			 SLOT(TemperatureFallbackChanged(int)));
 	QWidget::connect(_listenWhenMuted, SIGNAL(stateChanged(int)), this,
 			 SLOT(ListenWhenMutedChanged(int)));
 	QWidget::connect(_useGpu, SIGNAL(stateChanged(int)), this,
@@ -504,6 +523,14 @@ MacroConditionSpeechEdit::MacroConditionSpeechEdit(
 		noContextLayout,
 		{{"{{noContext}}", _noContext}, {"{{help}}", _noContextHelp}});
 
+	auto *temperatureFallbackLayout = new QHBoxLayout;
+	PlaceWidgets(
+		obs_module_text(
+			"AdvSceneSwitcher.condition.speech.layout.advanced.temperatureFallback"),
+		temperatureFallbackLayout,
+		{{"{{temperatureFallback}}", _temperatureFallback},
+		 {"{{help}}", _temperatureFallbackHelp}});
+
 	auto *advancedContent = new QWidget(this);
 	auto *advancedLayout = new QVBoxLayout;
 	advancedLayout->addLayout(threadsLayout);
@@ -512,6 +539,7 @@ MacroConditionSpeechEdit::MacroConditionSpeechEdit(
 	advancedLayout->addLayout(vadLayout);
 	advancedLayout->addLayout(suppressLayout);
 	advancedLayout->addLayout(noContextLayout);
+	advancedLayout->addLayout(temperatureFallbackLayout);
 	advancedLayout->addWidget(_listenWhenMuted);
 	advancedLayout->addWidget(_useGpu);
 	advancedContent->setLayout(advancedLayout);
@@ -554,6 +582,7 @@ void MacroConditionSpeechEdit::UpdateEntryData()
 	_suppressNonSpeechTokens->setChecked(
 		_entryData->GetSuppressNonSpeechTokens());
 	_noContext->setChecked(_entryData->GetNoContext());
+	_temperatureFallback->setChecked(_entryData->GetTemperatureFallback());
 	_listenWhenMuted->setChecked(_entryData->GetListenWhenMuted());
 	_useGpu->setChecked(_entryData->GetUseGpu());
 	SetWidgetVisibility();
@@ -639,6 +668,12 @@ void MacroConditionSpeechEdit::NoContextChanged(int state)
 {
 	GUARD_LOADING_AND_LOCK();
 	_entryData->SetNoContext(state == Qt::Checked);
+}
+
+void MacroConditionSpeechEdit::TemperatureFallbackChanged(int state)
+{
+	GUARD_LOADING_AND_LOCK();
+	_entryData->SetTemperatureFallback(state == Qt::Checked);
 }
 
 void MacroConditionSpeechEdit::ListenWhenMutedChanged(int state)
