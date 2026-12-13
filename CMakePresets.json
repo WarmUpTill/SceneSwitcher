@@ -71,7 +71,8 @@
       "description": "Build for Windows x64 on CI",
       "cacheVariables": {
         "CMAKE_COMPILE_WARNING_AS_ERROR": true,
-        "ADVSS_ENABLE_TESTS": true
+        "ADVSS_ENABLE_TESTS": true,
+        "GGML_NATIVE": false
       }
     },
     {
