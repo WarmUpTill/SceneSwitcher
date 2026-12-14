@@ -121,6 +121,24 @@ void LoadPluginSettings(obs_data_t *obj)
 	GetSwitcher()->LoadSettings(obj);
 }
 
+void ReloadPluginSettings(obs_data_t *obj)
+{
+	auto switcher = GetSwitcher();
+	const bool wasRunning = PluginIsRunning();
+	// Macros could be stuck in a wait, so stop before replacing them
+	switcher->Stop();
+
+	{
+		std::lock_guard<std::mutex> lock(switcher->m);
+		switcher->LoadSettings(obj);
+		switcher->stop = !wasRunning;
+	}
+
+	if (wasRunning) {
+		switcher->Start();
+	}
+}
+
 void AddEarlySaveStep(std::function<void(obs_data_t *)> step)
 {
 	std::lock_guard<std::mutex> lock(mutex);
