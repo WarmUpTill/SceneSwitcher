@@ -27,6 +27,7 @@ static const int macro_func = 10;
 EXPORT std::deque<std::shared_ptr<Macro>> &GetTopLevelMacros();
 std::deque<std::shared_ptr<Macro>> &GetTemporaryMacros();
 EXPORT std::deque<std::shared_ptr<Macro>> GetAllMacros();
+EXPORT std::deque<std::shared_ptr<Macro>> GetNestedMacros(Macro *);
 
 Macro *GetMacroByName(const char *name);
 Macro *GetMacroByQString(const QString &name);
