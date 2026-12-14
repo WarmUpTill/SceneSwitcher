@@ -62,10 +62,17 @@ bool MacroActionTimer::PerformAction()
 		}
 	};
 
-	const auto updateMacro = [&](Macro *macro) {
+	const auto updateConditions = [&](Macro *macro) {
 		auto conditions = *GetMacroConditions(macro);
 		for (auto condition : conditions) {
 			updateCondition(condition.get());
+		}
+	};
+
+	const auto updateMacro = [&](Macro *macro) {
+		updateConditions(macro);
+		for (const auto &nestedMacro : GetNestedMacros(macro)) {
+			updateConditions(nestedMacro.get());
 		}
 	};
 

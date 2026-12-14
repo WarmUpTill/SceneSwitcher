@@ -65,6 +65,13 @@ std::deque<std::shared_ptr<Macro>> GetAllMacros()
 	return macros;
 }
 
+std::deque<std::shared_ptr<Macro>> GetNestedMacros(Macro *macro)
+{
+	std::deque<std::shared_ptr<Macro>> macros;
+	appendNestedMacros(macros, macro);
+	return macros;
+}
+
 Macro *GetMacroByName(const char *name)
 {
 	for (const auto &m : GetTopLevelMacros()) {
