@@ -1,5 +1,6 @@
 #include "websocket-api.hpp"
 #include "obs-websocket-api.h"
+#include "path-helpers.hpp"
 #include "plugin-state-helpers.hpp"
 #include "version.h"
 
@@ -17,6 +18,8 @@ static constexpr char VendorRequestStart[] = "AdvancedSceneSwitcherStart";
 static constexpr char VendorRequestStop[] = "AdvancedSceneSwitcherStop";
 static constexpr char VendorRequestStatus[] = "IsAdvancedSceneSwitcherRunning";
 static constexpr char VendorRequestVersion[] = "AdvancedSceneSwitcherVersion";
+static constexpr char VendorRequestReload[] =
+	"AdvancedSceneSwitcherReloadConfiguration";
 static obs_websocket_vendor vendor;
 
 static void registerWebsocketVendor();
@@ -48,6 +51,62 @@ registerWebsocketVendorRequest(const char *requestName,
 		     "Failed to register \"%s\" request with obs-websocket.",
 		     requestName);
 	}
+}
+
+static std::string reloadSettingsFromSceneCollection()
+{
+	if (SettingsWindowIsOpened()) {
+		return "settings window is opened";
+	}
+
+	const auto path = GetCurrentSceneCollectionFilePath();
+	if (path.empty()) {
+		return "failed to determine scene collection file";
+	}
+
+	OBSDataAutoRelease collection =
+		obs_data_create_from_json_file(path.c_str());
+	if (!collection) {
+		return "failed to read scene collection file \"" + path + "\"";
+	}
+
+	OBSDataAutoRelease modules = obs_data_get_obj(collection, "modules");
+	OBSDataAutoRelease settings =
+		obs_data_get_obj(modules, "advanced-scene-switcher");
+	if (!settings) {
+		return "no settings found in scene collection file \"" + path +
+		       "\"";
+	}
+
+	ReloadPluginSettings(settings);
+	return "";
+}
+
+static void reloadSettings(obs_data_t *, obs_data_t *response, void *)
+{
+	std::string error = "OBS is shutting down";
+	if (!OBSIsShuttingDown()) {
+		// Loading settings creates Qt objects and must not race with
+		// the settings window being opened
+		obs_queue_task(
+			OBS_TASK_UI,
+			[](void *param) {
+				*static_cast<std::string *>(param) =
+					reloadSettingsFromSceneCollection();
+			},
+			&error, true);
+	}
+
+	obs_data_set_bool(response, "success", error.empty());
+	if (error.empty()) {
+		blog(LOG_INFO, "reloaded settings via \"%s\" request",
+		     VendorRequestReload);
+		return;
+	}
+
+	obs_data_set_string(response, "error", error.c_str());
+	blog(LOG_WARNING, "\"%s\" request failed: %s", VendorRequestReload,
+	     error.c_str());
 }
 
 static void registerWebsocketVendor()
@@ -90,6 +149,7 @@ static void registerWebsocketVendor()
 			obs_data_set_string(response, "version", g_GIT_TAG);
 			obs_data_set_string(response, "commit", g_GIT_SHA1);
 		});
+	registerWebsocketVendorRequest(VendorRequestReload, reloadSettings);
 }
 
 const char *GetWebsocketVendorName()

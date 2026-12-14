@@ -7,6 +7,7 @@ namespace advss {
 
 void SavePluginSettings(obs_data_t *);
 EXPORT void LoadPluginSettings(obs_data_t *);
+void ReloadPluginSettings(obs_data_t *);
 
 void AddEarlySaveStep(std::function<void(obs_data_t *)>);
 void AddEarlyLoadStep(std::function<void(obs_data_t *)>);
