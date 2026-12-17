@@ -901,6 +901,7 @@ static void setupCopyPasteContextMenuEnry(MacroEdit *edit,
 	auto copy = menu.addAction(
 		obs_module_text("AdvSceneSwitcher.macroTab.segment.copy"), edit,
 		[edit]() { edit->CopyMacroSegment(); });
+	copy->setShortcut(QKeySequence("Ctrl+C"));
 	copy->setEnabled(!!segmentEdit);
 
 	bool pasteAsElseAction = true;
@@ -921,6 +922,7 @@ static void setupCopyPasteContextMenuEnry(MacroEdit *edit,
 			SetCopySegmentTargetActionType(pasteAsElseAction);
 			edit->PasteMacroSegment();
 		});
+	paste->setShortcut(QKeySequence("Ctrl+V"));
 	paste->setEnabled(MacroSegmentIsInClipboard());
 }
 
@@ -933,11 +935,12 @@ static void setupRemoveContextMenuEnry(
 		return;
 	}
 
-	menu.addAction(
+	auto removeAction = menu.addAction(
 		obs_module_text("AdvSceneSwitcher.macroTab.segment.remove"),
 		edit, [edit, remove, segmentEditIndex]() {
 			remove(edit, segmentEditIndex);
 		});
+	removeAction->setShortcut(QKeySequence("Del"));
 }
 
 static bool handleCustomLabelRename(MacroSegmentEdit *segmentEdit)
