@@ -83,6 +83,7 @@ void MacroEdit::AddMacroAction(Macro *, int, const std::string &, obs_data_t *)
 }
 void MacroEdit::AddMacroAction(int) {}
 void MacroEdit::RemoveMacroAction(int) {}
+void MacroEdit::DuplicateMacroAction(int) {}
 void MacroEdit::MoveMacroActionUp(int) {}
 void MacroEdit::MoveMacroActionDown(int) {}
 void MacroEdit::MacroElseActionSelectionChanged(int) {}
@@ -93,6 +94,7 @@ void MacroEdit::AddMacroElseAction(Macro *, int, const std::string &,
 }
 void MacroEdit::AddMacroElseAction(int) {}
 void MacroEdit::RemoveMacroElseAction(int) {}
+void MacroEdit::DuplicateMacroElseAction(int) {}
 void MacroEdit::MoveMacroElseActionUp(int) {}
 void MacroEdit::MoveMacroElseActionDown(int) {}
 void MacroEdit::MacroConditionSelectionChanged(int) {}
@@ -103,6 +105,7 @@ void MacroEdit::AddMacroCondition(Macro *, int, const std::string &,
 {
 }
 void MacroEdit::RemoveMacroCondition(int) {}
+void MacroEdit::DuplicateMacroCondition(int) {}
 void MacroEdit::MoveMacroConditionUp(int) {}
 void MacroEdit::MoveMacroConditionDown(int) {}
 void MacroEdit::HighlightControls() const {}
@@ -114,6 +117,7 @@ void MacroEdit::InsertSegmentWidget(SegmentType, int) {}
 void MacroEdit::RemoveSegmentWidget(SegmentType, int) {}
 void MacroEdit::SetupMacroSegmentSelection(SegmentType, int) {}
 void MacroEdit::SetupContextMenu(const QPoint &,
+				 const std::function<void(MacroEdit *, int)> &,
 				 const std::function<void(MacroEdit *, int)> &,
 				 const std::function<void(MacroEdit *)> &,
 				 const std::function<void(MacroEdit *)> &,
