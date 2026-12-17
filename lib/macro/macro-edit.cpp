@@ -25,8 +25,18 @@
 #include <QGraphicsOpacityEffect>
 #include <QMenu>
 #include <QPropertyAnimation>
+#include <QShortcut>
 
 namespace advss {
+
+static void addSegmentListShortcut(MacroSegmentList *list, const char *key,
+				   const std::function<void()> &callback)
+{
+	auto shortcut = new QShortcut(QKeySequence(key), list);
+	// Macro edits can be nested, so only the focused list may react
+	shortcut->setContext(Qt::WidgetShortcut);
+	QObject::connect(shortcut, &QShortcut::activated, list, callback);
+}
 
 static void moveControlsToSplitter(QSplitter *splitter, int idx,
 				   QLayoutItem *item)
@@ -186,6 +196,15 @@ MacroEdit::MacroEdit(QWidget *parent, QStringList helpMsg)
 	timer->start(1500);
 
 	SetupSegmentCopyPasteShortcutHandlers(this);
+	addSegmentListShortcut(ui->conditionsList, "Del", [this]() {
+		RemoveMacroCondition(currentConditionIdx);
+	});
+	addSegmentListShortcut(ui->actionsList, "Del", [this]() {
+		RemoveMacroAction(currentActionIdx);
+	});
+	addSegmentListShortcut(ui->elseActionsList, "Del", [this]() {
+		RemoveMacroElseAction(currentElseActionIdx);
+	});
 }
 
 void MacroEdit::SetMacro(const std::shared_ptr<Macro> &macro)

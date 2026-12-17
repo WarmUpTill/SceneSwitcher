@@ -280,6 +280,10 @@ void MacroSegmentList::mousePressEvent(QMouseEvent *event)
 	    event->button() == Qt::RightButton) {
 		_dragStartPos = event->globalPosition().toPoint();
 		_dragPosition = GetDragIndex(event->globalPosition().toPoint());
+		if (_dragPosition != -1) {
+			// Allows keyboard shortcuts to act on the selected segment
+			setFocus(Qt::MouseFocusReason);
+		}
 		emit SelectionChanged(_dragPosition);
 	} else {
 		_dragPosition = -1;
