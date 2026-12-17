@@ -60,11 +60,15 @@ target_sources(
   ${PROJECT_NAME}
   PRIVATE broadcast-selection.cpp
           broadcast-selection.hpp
+          json-object-splitter.cpp
+          json-object-splitter.hpp
           macro-action-youtube.cpp
           macro-action-youtube.hpp
           macro-condition-youtube.cpp
           macro-condition-youtube.hpp
           youtube-builtin-client.cpp
+          youtube-chat-connection.cpp
+          youtube-chat-connection.hpp
           youtube-connection.cpp
           youtube-connection.hpp
           youtube-helpers.cpp

@@ -178,13 +178,7 @@ sendYouTubeRequest(YouTubeConnection &connection, YouTubeRequestMethod method,
 		      response->body.c_str());
 	}
 
-	if (isQuotaError(result.errorReason)) {
-		blog(LOG_WARNING,
-		     "pausing requests of YouTube connection \"%s\" for %d minutes",
-		     connection.Name().c_str(), quotaPauseMinutes);
-		connection.PauseRequests(
-			std::chrono::minutes(quotaPauseMinutes));
-	}
+	PauseRequestsIfQuotaExceeded(connection, result.errorReason);
 	return result;
 }
 
@@ -251,6 +245,18 @@ YouTubeRequestResult SendYouTubeUploadRequest(YouTubeConnection &connection,
 	return sendYouTubeRequest(connection, YouTubeRequestMethod::POST,
 				  uploadBasePath, path, params,
 				  {data, contentType.c_str()});
+}
+
+void PauseRequestsIfQuotaExceeded(YouTubeConnection &connection,
+				  const std::string &errorReason)
+{
+	if (!isQuotaError(errorReason)) {
+		return;
+	}
+	blog(LOG_WARNING,
+	     "pausing requests of YouTube connection \"%s\" for %d minutes",
+	     connection.Name().c_str(), quotaPauseMinutes);
+	connection.PauseRequests(std::chrono::minutes(quotaPauseMinutes));
 }
 
 } // namespace advss

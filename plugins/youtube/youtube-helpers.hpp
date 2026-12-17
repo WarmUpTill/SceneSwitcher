@@ -37,5 +37,7 @@ YouTubeRequestResult SendYouTubeUploadRequest(YouTubeConnection &connection,
 					      const httplib::Params &params,
 					      const std::string &data,
 					      const std::string &contentType);
+void PauseRequestsIfQuotaExceeded(YouTubeConnection &connection,
+				  const std::string &errorReason);
 
 } // namespace advss

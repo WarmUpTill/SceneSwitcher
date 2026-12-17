@@ -2,6 +2,7 @@
 #include "youtube-helpers.hpp"
 
 #include <layout-helpers.hpp>
+#include <macro-helpers.hpp>
 #include <sync-helpers.hpp>
 
 #include <cstdlib>
@@ -25,6 +26,8 @@ const static std::map<MacroConditionYouTube::Condition, std::string>
 		 "AdvSceneSwitcher.condition.youtube.type.streamHealth"},
 		{MacroConditionYouTube::Condition::VIEWER_COUNT,
 		 "AdvSceneSwitcher.condition.youtube.type.viewerCount"},
+		{MacroConditionYouTube::Condition::CHAT_MESSAGE,
+		 "AdvSceneSwitcher.condition.youtube.type.chatMessage"},
 };
 
 const static std::map<MacroConditionYouTube::Compare, std::string>
@@ -152,6 +155,13 @@ bool MacroConditionYouTube::CheckCondition()
 		return false;
 	}
 
+	if (condition == Condition::CHAT_MESSAGE) {
+		SetTempVarValue("id", broadcast->id);
+		SetTempVarValue("title", broadcast->title);
+		SetTempVarValue("broadcastStatus", broadcast->lifeCycleStatus);
+		return CheckChatMessages(connection, broadcast->liveChatId);
+	}
+
 	std::string streamHealth;
 	VideoStatistics statistics;
 	{
@@ -183,6 +193,77 @@ bool MacroConditionYouTube::CheckCondition()
 	case Condition::VIEWER_COUNT:
 		return compareCount(_compare, statistics.viewerCount,
 				    _viewerCount);
+	default:
+		break;
+	}
+	return false;
+}
+
+static const char *boolToString(bool value)
+{
+	return value ? "true" : "false";
+}
+
+bool MacroConditionYouTube::CheckChatMessages(
+	const std::shared_ptr<YouTubeConnection> &connection,
+	const std::string &liveChatId)
+{
+	const bool macroWasPaused =
+		MacroWasPausedSince(GetMacro(), _lastChatCheck);
+	_lastChatCheck = std::chrono::high_resolution_clock::now();
+
+	if (!_chatConnection ||
+	    !_chatConnection->IsFor(*connection, liveChatId)) {
+		auto oldChatConnection = std::move(_chatConnection);
+		_chatBuffer.reset();
+		{
+			// Stopping the old stream can take a moment
+			SuspendLock suspendLock(
+				static_cast<MacroCondition &>(*this));
+			oldChatConnection.reset();
+		}
+		_chatConnection = YouTubeChatConnection::GetChatConnection(
+			connection, liveChatId);
+		if (_chatConnection) {
+			_chatBuffer = _chatConnection->RegisterForMessages();
+		}
+		return false;
+	}
+
+	_chatConnection->KeepAlive();
+	if (macroWasPaused) {
+		_chatBuffer->Clear();
+	}
+
+	while (const auto message = _chatBuffer->ConsumeMessage()) {
+		if (message->type != "textMessageEvent") {
+			continue;
+		}
+
+		const std::string pattern = _chatMessage;
+		const bool matches =
+			_chatMessageRegex.Enabled()
+				? _chatMessageRegex.Matches(message->message,
+							    pattern)
+				: message->message == pattern;
+		if (!matches) {
+			continue;
+		}
+
+		SetTempVarValue("chatMessage", message->message);
+		SetTempVarValue("chatMessageId", message->id);
+		SetTempVarValue("authorName", message->authorName);
+		SetTempVarValue("authorChannelId", message->authorChannelId);
+		SetTempVarValue("authorIsOwner",
+				boolToString(message->authorIsOwner));
+		SetTempVarValue("authorIsModerator",
+				boolToString(message->authorIsModerator));
+		SetTempVarValue("authorIsMember",
+				boolToString(message->authorIsMember));
+		SetTempVarValue("authorIsVerified",
+				boolToString(message->authorIsVerified));
+		SetTempVarValue("publishedAt", message->publishedAt);
+		return true;
 	}
 	return false;
 }
@@ -198,6 +279,8 @@ bool MacroConditionYouTube::Save(obs_data_t *obj) const
 	obs_data_set_string(obj, "streamHealth", _streamHealth.c_str());
 	obs_data_set_int(obj, "compare", static_cast<int>(_compare));
 	_viewerCount.Save(obj, "viewerCount");
+	_chatMessage.Save(obj, "chatMessage");
+	_chatMessageRegex.Save(obj, "chatMessageRegex");
 	return true;
 }
 
@@ -217,12 +300,18 @@ bool MacroConditionYouTube::Load(obs_data_t *obj)
 				 static_cast<int>(Compare::MORE));
 	_compare = static_cast<Compare>(obs_data_get_int(obj, "compare"));
 	_viewerCount.Load(obj, "viewerCount");
+	_chatMessage.Load(obj, "chatMessage");
+	_chatMessageRegex.Load(obj, "chatMessageRegex");
 	return true;
 }
 
 void MacroConditionYouTube::SetCondition(Condition condition)
 {
 	_condition = condition;
+	if (_condition != Condition::CHAT_MESSAGE) {
+		_chatBuffer.reset();
+		_chatConnection.reset();
+	}
 	SetupTempVars();
 }
 
@@ -246,6 +335,20 @@ void MacroConditionYouTube::SetupTempVars()
 			"streamHealth",
 			obs_module_text(
 				"AdvSceneSwitcher.tempVar.youtube.streamHealth"));
+	}
+	if (_condition == Condition::CHAT_MESSAGE) {
+		for (const auto id :
+		     {"chatMessage", "chatMessageId", "authorName",
+		      "authorChannelId", "authorIsOwner", "authorIsModerator",
+		      "authorIsMember", "authorIsVerified", "publishedAt"}) {
+			AddTempvar(
+				id,
+				obs_module_text(
+					("AdvSceneSwitcher.tempVar.youtube." +
+					 std::string(id))
+						.c_str()));
+		}
+		return;
 	}
 	if (_condition != Condition::VIEWER_COUNT) {
 		return;
@@ -305,6 +408,9 @@ MacroConditionYouTubeEdit::MacroConditionYouTubeEdit(
 	  _streamHealth(new QComboBox(this)),
 	  _compare(new QComboBox(this)),
 	  _viewerCount(new VariableSpinBox(this)),
+	  _chatSettings(new QWidget(this)),
+	  _chatMessage(new VariableTextEdit(this, 5, 1, 1)),
+	  _chatMessageRegex(new RegexConfigWidget(this)),
 	  _broadcast(new YouTubeBroadcastSelection(this)),
 	  _connectionWarning(new QLabel(this))
 {
@@ -330,6 +436,11 @@ MacroConditionYouTubeEdit::MacroConditionYouTubeEdit(
 		_viewerCount,
 		SIGNAL(NumberVariableChanged(const NumberVariable<int> &)),
 		this, SLOT(ViewerCountChanged(const NumberVariable<int> &)));
+	QWidget::connect(_chatMessage, SIGNAL(textChanged()), this,
+			 SLOT(ChatMessageChanged()));
+	QWidget::connect(_chatMessageRegex,
+			 SIGNAL(RegexConfigChanged(const RegexConfig &)), this,
+			 SLOT(ChatMessageRegexChanged(const RegexConfig &)));
 	QWidget::connect(_broadcast,
 			 SIGNAL(BroadcastChanged(const YouTubeBroadcast &)),
 			 this,
@@ -348,9 +459,16 @@ MacroConditionYouTubeEdit::MacroConditionYouTubeEdit(
 		 {"{{compare}}", _compare},
 		 {"{{viewerCount}}", _viewerCount}});
 
+	auto chatLayout = new QHBoxLayout();
+	chatLayout->setContentsMargins(0, 0, 0, 0);
+	chatLayout->addWidget(_chatMessage);
+	chatLayout->addWidget(_chatMessageRegex);
+	_chatSettings->setLayout(chatLayout);
+
 	auto layout = new QVBoxLayout();
 	layout->addLayout(entryLayout);
 	layout->addWidget(_broadcast);
+	layout->addWidget(_chatSettings);
 	layout->addWidget(_connectionWarning);
 	setLayout(layout);
 
@@ -376,6 +494,8 @@ void MacroConditionYouTubeEdit::UpdateEntryData()
 	_compare->setCurrentIndex(
 		_compare->findData(static_cast<int>(_entryData->_compare)));
 	_viewerCount->SetValue(_entryData->_viewerCount);
+	_chatMessage->setPlainText(_entryData->_chatMessage);
+	_chatMessageRegex->SetRegexConfig(_entryData->_chatMessageRegex);
 	_broadcast->SetConnection(_entryData->_connection);
 	_broadcast->SetBroadcast(_entryData->_broadcast);
 	SetWidgetVisibility();
@@ -428,6 +548,22 @@ void MacroConditionYouTubeEdit::ViewerCountChanged(
 	_entryData->_viewerCount = value;
 }
 
+void MacroConditionYouTubeEdit::ChatMessageChanged()
+{
+	GUARD_LOADING_AND_LOCK();
+	_entryData->_chatMessage = _chatMessage->toPlainText().toStdString();
+	adjustSize();
+	updateGeometry();
+}
+
+void MacroConditionYouTubeEdit::ChatMessageRegexChanged(const RegexConfig &regex)
+{
+	GUARD_LOADING_AND_LOCK();
+	_entryData->_chatMessageRegex = regex;
+	adjustSize();
+	updateGeometry();
+}
+
 void MacroConditionYouTubeEdit::BroadcastChanged(
 	const YouTubeBroadcast &broadcast)
 {
@@ -476,6 +612,8 @@ void MacroConditionYouTubeEdit::SetWidgetVisibility()
 		condition == MacroConditionYouTube::Condition::VIEWER_COUNT;
 	_compare->setVisible(isViewerCount);
 	_viewerCount->setVisible(isViewerCount);
+	_chatSettings->setVisible(
+		condition == MacroConditionYouTube::Condition::CHAT_MESSAGE);
 	adjustSize();
 	updateGeometry();
 }
