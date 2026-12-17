@@ -22,6 +22,7 @@
 
 #include <QColor>
 #include <QMenu>
+#include <QShortcut>
 
 namespace advss {
 
@@ -623,6 +624,16 @@ void AdvSceneSwitcher::SetupMacroTab()
 				ui->macroSearchRegex,
 				ui->macroSearchShowSettings,
 				[this]() { ui->macros->RefreshFilter(); });
+	auto searchShortcut = new QShortcut(QKeySequence("Ctrl+F"),
+					    ui->macroListMacroEditSplitter);
+	searchShortcut->setContext(Qt::WidgetWithChildrenShortcut);
+	connect(searchShortcut, &QShortcut::activated, this, [this]() {
+		if (!ui->macroSearchText->isVisible()) {
+			return;
+		}
+		ui->macroSearchText->setFocus(Qt::ShortcutFocusReason);
+		ui->macroSearchText->selectAll();
+	});
 
 	static const std::vector<
 		std::pair<Macro::ActionTriggerMode, const char *>>
