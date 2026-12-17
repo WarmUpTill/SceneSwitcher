@@ -686,6 +686,7 @@ void AdvSceneSwitcher::ShowMacroContextMenu(const QPoint &pos)
 	auto copy = menu.addAction(
 		obs_module_text("AdvSceneSwitcher.macroTab.copy"), this,
 		&AdvSceneSwitcher::CopyMacro);
+	copy->setShortcut(QKeySequence("Ctrl+D"));
 	copy->setEnabled(ui->macros->SingleItemSelected() &&
 			 !ui->macros->GroupsSelected());
 	menu.addSeparator();
@@ -693,11 +694,13 @@ void AdvSceneSwitcher::ShowMacroContextMenu(const QPoint &pos)
 	auto rename = menu.addAction(
 		obs_module_text("AdvSceneSwitcher.macroTab.rename"), this,
 		&AdvSceneSwitcher::RenameSelectedMacro);
+	rename->setShortcut(QKeySequence("F2"));
 	rename->setEnabled(ui->macros->SingleItemSelected());
 
 	auto remove = menu.addAction(
 		obs_module_text("AdvSceneSwitcher.macroTab.remove"), this,
 		&AdvSceneSwitcher::on_macroRemove_clicked);
+	remove->setShortcut(QKeySequence("Del"));
 	remove->setDisabled(ui->macros->SelectionEmpty());
 	menu.addSeparator();
 
