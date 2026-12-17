@@ -205,6 +205,18 @@ MacroEdit::MacroEdit(QWidget *parent, QStringList helpMsg)
 	addSegmentListShortcut(ui->elseActionsList, "Del", [this]() {
 		RemoveMacroElseAction(currentElseActionIdx);
 	});
+	addSegmentListShortcut(ui->conditionsList, "Alt+Up",
+			       [this]() { on_conditionUp_clicked(); });
+	addSegmentListShortcut(ui->conditionsList, "Alt+Down",
+			       [this]() { on_conditionDown_clicked(); });
+	addSegmentListShortcut(ui->actionsList, "Alt+Up",
+			       [this]() { on_actionUp_clicked(); });
+	addSegmentListShortcut(ui->actionsList, "Alt+Down",
+			       [this]() { on_actionDown_clicked(); });
+	addSegmentListShortcut(ui->elseActionsList, "Alt+Up",
+			       [this]() { on_elseActionUp_clicked(); });
+	addSegmentListShortcut(ui->elseActionsList, "Alt+Down",
+			       [this]() { on_elseActionDown_clicked(); });
 }
 
 void MacroEdit::SetMacro(const std::shared_ptr<Macro> &macro)
