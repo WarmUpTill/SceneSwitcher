@@ -160,6 +160,12 @@ bool AdvSceneSwitcher::eventFilter(QObject *obj, QEvent *event)
 				RenameSelectedMacro();
 			} else if (pressedKey == Qt::Key_Delete) {
 				RemoveSelectedMacros();
+			} else if (pressedKey == Qt::Key_D &&
+				   keyEvent->modifiers() ==
+					   Qt::ControlModifier &&
+				   ui->macros->SingleItemSelected() &&
+				   !ui->macros->GroupsSelected()) {
+				CopyMacro();
 			}
 		}
 	}
