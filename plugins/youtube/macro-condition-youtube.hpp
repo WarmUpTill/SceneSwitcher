@@ -1,10 +1,14 @@
 #pragma once
 #include "broadcast-selection.hpp"
+#include "youtube-chat-connection.hpp"
 #include "youtube-connection.hpp"
 
 #include <macro-condition-edit.hpp>
+#include <regex-config.hpp>
 #include <variable-spinbox.hpp>
+#include <variable-text-edit.hpp>
 
+#include <chrono>
 #include <QComboBox>
 #include <QLabel>
 #include <QTimer>
@@ -28,6 +32,7 @@ public:
 		BROADCAST_STATUS = 10,
 		STREAM_HEALTH = 20,
 		VIEWER_COUNT = 30,
+		CHAT_MESSAGE = 40,
 	};
 
 	enum class Compare {
@@ -45,11 +50,19 @@ public:
 	std::string _streamHealth = "good";
 	Compare _compare = Compare::MORE;
 	IntVariable _viewerCount = 0;
+	StringVariable _chatMessage = ".*";
+	RegexConfig _chatMessageRegex =
+		RegexConfig::PartialMatchRegexConfig(true);
 
 private:
+	bool CheckChatMessages(const std::shared_ptr<YouTubeConnection> &,
+			       const std::string &liveChatId);
 	void SetupTempVars();
 
 	Condition _condition = Condition::BROADCAST_STATUS;
+	std::shared_ptr<YouTubeChatConnection> _chatConnection;
+	YouTubeChatMessageBuffer _chatBuffer;
+	std::chrono::high_resolution_clock::time_point _lastChatCheck{};
 
 	static bool _registered;
 	static const std::string id;
@@ -78,6 +91,8 @@ private slots:
 	void StreamHealthChanged(int);
 	void CompareChanged(int);
 	void ViewerCountChanged(const NumberVariable<int> &);
+	void ChatMessageChanged();
+	void ChatMessageRegexChanged(const RegexConfig &);
 	void BroadcastChanged(const YouTubeBroadcast &);
 	void CheckConnection();
 
@@ -93,6 +108,9 @@ private:
 	QComboBox *_streamHealth;
 	QComboBox *_compare;
 	VariableSpinBox *_viewerCount;
+	QWidget *_chatSettings;
+	VariableTextEdit *_chatMessage;
+	RegexConfigWidget *_chatMessageRegex;
 	YouTubeBroadcastSelection *_broadcast;
 	QLabel *_connectionWarning;
 	QTimer _connectionCheckTimer;
