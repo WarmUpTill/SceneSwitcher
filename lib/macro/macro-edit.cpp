@@ -926,6 +926,19 @@ static void setupCopyPasteContextMenuEnry(MacroEdit *edit,
 	paste->setEnabled(MacroSegmentIsInClipboard());
 }
 
+static void setupDuplicateContextMenuEntry(
+	MacroEdit *edit, const std::function<void(MacroEdit *, int)> &duplicate,
+	const QPoint &pos, MacroSegmentList *list, QMenu &menu)
+{
+	const auto segmentEditIndex = list->IndexAt(pos);
+	auto duplicateAction = menu.addAction(
+		obs_module_text("AdvSceneSwitcher.macroTab.segment.duplicate"),
+		edit, [edit, duplicate, segmentEditIndex]() {
+			duplicate(edit, segmentEditIndex);
+		});
+	duplicateAction->setEnabled(segmentEditIndex != -1);
+}
+
 static void setupRemoveContextMenuEnry(
 	MacroEdit *edit, const std::function<void(MacroEdit *, int)> &remove,
 	const QPoint &pos, MacroSegmentList *list, QMenu &menu)
@@ -1017,6 +1030,7 @@ static void setupSegmentLabelContextMenuEntries(MacroSegmentEdit *segmentEdit,
 
 void MacroEdit::SetupContextMenu(
 	const QPoint &pos, const std::function<void(MacroEdit *, int)> &remove,
+	const std::function<void(MacroEdit *, int)> &duplicate,
 	const std::function<void(MacroEdit *)> &expand,
 	const std::function<void(MacroEdit *)> &collapse,
 	const std::function<void(MacroEdit *)> &maximize,
@@ -1028,6 +1042,7 @@ void MacroEdit::SetupContextMenu(
 
 	setupCopyPasteContextMenuEnry(this, ui->macroActions,
 				      ui->macroElseActions, segmentEdit, menu);
+	setupDuplicateContextMenuEntry(this, duplicate, pos, list, menu);
 	menu.addSeparator();
 	setupRemoveContextMenuEnry(this, remove, pos, list, menu);
 	menu.addSeparator();
@@ -1048,6 +1063,7 @@ void MacroEdit::SetupContextMenu(
 void MacroEdit::ShowMacroActionsContextMenu(const QPoint &pos)
 {
 	SetupContextMenu(pos, &MacroEdit::RemoveMacroAction,
+			 &MacroEdit::DuplicateMacroAction,
 			 &MacroEdit::ExpandAllActions,
 			 &MacroEdit::CollapseAllActions,
 			 &MacroEdit::MaximizeActions,
@@ -1057,6 +1073,7 @@ void MacroEdit::ShowMacroActionsContextMenu(const QPoint &pos)
 void MacroEdit::ShowMacroElseActionsContextMenu(const QPoint &pos)
 {
 	SetupContextMenu(pos, &MacroEdit::RemoveMacroElseAction,
+			 &MacroEdit::DuplicateMacroElseAction,
 			 &MacroEdit::ExpandAllElseActions,
 			 &MacroEdit::CollapseAllElseActions,
 			 &MacroEdit::MaximizeElseActions,
@@ -1066,6 +1083,7 @@ void MacroEdit::ShowMacroElseActionsContextMenu(const QPoint &pos)
 void MacroEdit::ShowMacroConditionsContextMenu(const QPoint &pos)
 {
 	SetupContextMenu(pos, &MacroEdit::RemoveMacroCondition,
+			 &MacroEdit::DuplicateMacroCondition,
 			 &MacroEdit::ExpandAllConditions,
 			 &MacroEdit::CollapseAllConditions,
 			 &MacroEdit::MaximizeConditions,
@@ -1266,6 +1284,17 @@ void MacroEdit::AddMacroAction(int idx)
 	if (idx < (int)macro->Actions().size()) {
 		macro->Actions().at(idx)->FixupVarMappingRefs();
 	}
+}
+
+void MacroEdit::DuplicateMacroAction(int idx)
+{
+	auto macro = _currentMacro;
+	if (!macro || idx < 0 || idx >= (int)macro->Actions().size()) {
+		return;
+	}
+
+	AddMacroAction(idx + 1);
+	MacroActionSelectionChanged(idx + 1);
 }
 
 void MacroEdit::on_actionAdd_clicked()
@@ -1611,6 +1640,17 @@ void MacroEdit::AddMacroElseAction(int idx)
 	}
 }
 
+void MacroEdit::DuplicateMacroElseAction(int idx)
+{
+	auto macro = _currentMacro;
+	if (!macro || idx < 0 || idx >= (int)macro->ElseActions().size()) {
+		return;
+	}
+
+	AddMacroElseAction(idx + 1);
+	MacroElseActionSelectionChanged(idx + 1);
+}
+
 void MacroEdit::RemoveMacroElseAction(int idx)
 {
 	auto macro = _currentMacro;
@@ -1778,6 +1818,17 @@ void MacroEdit::AddMacroCondition(int idx)
 	if (idx < (int)macro->Conditions().size()) {
 		macro->Conditions().at(idx)->FixupVarMappingRefs();
 	}
+}
+
+void MacroEdit::DuplicateMacroCondition(int idx)
+{
+	auto macro = _currentMacro;
+	if (!macro || idx < 0 || idx >= (int)macro->Conditions().size()) {
+		return;
+	}
+
+	AddMacroCondition(idx + 1);
+	MacroConditionSelectionChanged(idx + 1);
 }
 
 void MacroEdit::AddMacroCondition(Macro *macro, int idx, const std::string &id,
