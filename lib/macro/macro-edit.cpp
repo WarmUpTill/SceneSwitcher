@@ -956,6 +956,28 @@ static void setupRemoveContextMenuEnry(
 	removeAction->setShortcut(QKeySequence("Del"));
 }
 
+static void setupEnableContextMenuEntry(MacroSegmentEdit *segmentEdit,
+					QMenu &menu)
+{
+	if (!segmentEdit) {
+		return;
+	}
+
+	auto segment = segmentEdit->Data();
+	if (!segment) {
+		return;
+	}
+
+	auto enable = menu.addAction(
+		obs_module_text("AdvSceneSwitcher.macroTab.segment.enabled"));
+	enable->setCheckable(true);
+	enable->setChecked(segment->Enabled());
+	QWidget::connect(enable, &QAction::toggled, segmentEdit,
+			 [segmentEdit](bool checked) {
+				 segmentEdit->SetSegmentEnabled(checked);
+			 });
+}
+
 static bool handleCustomLabelRename(MacroSegmentEdit *segmentEdit)
 {
 	std::string label;
@@ -1045,6 +1067,7 @@ void MacroEdit::SetupContextMenu(
 	setupDuplicateContextMenuEntry(this, duplicate, pos, list, menu);
 	menu.addSeparator();
 	setupRemoveContextMenuEnry(this, remove, pos, list, menu);
+	setupEnableContextMenuEntry(segmentEdit, menu);
 	menu.addSeparator();
 	setupSegmentLabelContextMenuEntries(segmentEdit, menu);
 	menu.addSeparator();
