@@ -176,6 +176,12 @@ void MacroConditionEdit::ConditionEnableChanged(bool value)
 	SetDisableEffect(!value);
 }
 
+void MacroConditionEdit::SetSegmentEnabled(bool enabled)
+{
+	_enable->setChecked(enabled);
+	ConditionEnableChanged(enabled);
+}
+
 bool MacroConditionEdit::IsRootNode() const
 {
 	return _isRoot;

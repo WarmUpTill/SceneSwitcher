@@ -181,6 +181,12 @@ void MacroActionEdit::ActionEnableChanged(bool value)
 	SetDisableEffect(!value);
 }
 
+void MacroActionEdit::SetSegmentEnabled(bool enabled)
+{
+	_enable->setChecked(enabled);
+	ActionEnableChanged(enabled);
+}
+
 void MacroActionEdit::UpdateActionState()
 {
 	if (_loading || !_entryData) {
