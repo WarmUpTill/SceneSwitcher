@@ -138,6 +138,7 @@ public:
 	virtual std::shared_ptr<MacroSegment> Data() const = 0;
 	virtual void SetupWidgets(bool basicSetup = false) = 0;
 	virtual void FocusTypeSelection() {}
+	virtual void SetSegmentEnabled(bool) = 0;
 
 	void SetupVarMappings(MacroSegment *segment);
 
