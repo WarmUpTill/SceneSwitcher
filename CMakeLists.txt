@@ -255,6 +255,8 @@ target_sources(
           lib/utils/json-helpers.hpp
           lib/utils/layout-helpers.cpp
           lib/utils/layout-helpers.hpp
+          lib/utils/lazy-filter-combo-box.cpp
+          lib/utils/lazy-filter-combo-box.hpp
           lib/utils/list-controls.cpp
           lib/utils/list-controls.hpp
           lib/utils/list-editor.cpp
