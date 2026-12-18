@@ -372,9 +372,6 @@ void AdvSceneSwitcher::ImportMacros()
 	OBSDataAutoRelease data =
 		obs_data_create_from_json(json.toStdString().c_str());
 	if (!data) {
-		DisplayMessage(obs_module_text(
-			"AdvSceneSwitcher.macroTab.import.invalid"));
-		ImportMacros();
 		return;
 	}
 
