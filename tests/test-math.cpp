@@ -122,6 +122,18 @@ TEST_CASE("GetInt", "[math-helpers]")
 	result = advss::GetInt("-1");
 	REQUIRE(*result == -1);
 
+	result = advss::GetInt("2147483647");
+	REQUIRE(result == 2147483647);
+
+	result = advss::GetInt("-2147483648");
+	REQUIRE(result == std::numeric_limits<int>::min());
+
+	REQUIRE_FALSE(advss::GetInt("2147483648").has_value());
+	REQUIRE_FALSE(advss::GetInt("-2147483649").has_value());
+	REQUIRE_FALSE(advss::GetInt("4294967297").has_value());
+	REQUIRE_FALSE(advss::GetInt("-4294967297").has_value());
+	REQUIRE_FALSE(advss::GetInt("99999999999999999999").has_value());
+	REQUIRE_FALSE(advss::GetInt("-99999999999999999999").has_value());
 	REQUIRE_FALSE(advss::GetInt("").has_value());
 	REQUIRE_FALSE(advss::GetInt("abc123def").has_value());
 	REQUIRE_FALSE(advss::GetInt("1.0").has_value());

@@ -66,11 +66,11 @@ std::optional<double> GetDouble(const std::string &str)
 std::optional<int> GetInt(const std::string &str)
 {
 	char *end = nullptr;
-	int value = (int)std::strtol(str.c_str(), &end, 10);
+	const long long value = std::strtoll(str.c_str(), &end, 10);
 
-	if (end != str.c_str() && *end == '\0' && value != INT_MAX &&
-	    value != INT_MIN) {
-		return value;
+	if (end != str.c_str() && *end == '\0' && value >= INT_MIN &&
+	    value <= INT_MAX) {
+		return static_cast<int>(value);
 	}
 
 	return {};
