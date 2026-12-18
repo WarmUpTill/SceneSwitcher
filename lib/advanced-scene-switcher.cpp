@@ -164,7 +164,7 @@ bool AdvSceneSwitcher::eventFilter(QObject *obj, QEvent *event)
 				   keyEvent->modifiers() ==
 					   Qt::ControlModifier &&
 				   !keyEvent->isAutoRepeat() &&
-				   ui->macros->SingleItemSelected() &&
+				   !ui->macros->SelectionEmpty() &&
 				   !ui->macros->GroupsSelected()) {
 				CopyMacro();
 			}

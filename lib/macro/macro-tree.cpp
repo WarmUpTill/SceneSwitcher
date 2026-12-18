@@ -754,6 +754,25 @@ void MacroTree::Remove(std::shared_ptr<Macro> item) const
 	selectionModel()->clear();
 }
 
+void MacroTree::Select(const std::vector<std::shared_ptr<Macro>> &macros) const
+{
+	selectionModel()->clear();
+	if (macros.empty()) {
+		return;
+	}
+
+	auto treeModel = GetModel();
+	QItemSelection selection;
+	for (const auto &macro : macros) {
+		const auto index = treeModel->IndexOf(macro.get());
+		selection.select(index, index);
+	}
+	selectionModel()->setCurrentIndex(
+		treeModel->IndexOf(macros.back().get()),
+		QItemSelectionModel::NoUpdate);
+	selectionModel()->select(selection, QItemSelectionModel::Select);
+}
+
 void MacroTree::Up(std::shared_ptr<Macro> item) const
 {
 	auto lock = LockContext();
