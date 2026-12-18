@@ -38,11 +38,11 @@ MacroTreeItem::MacroTreeItem(MacroTree *tree, std::shared_ptr<Macro> macroItem,
 {
 	setAttribute(Qt::WA_TranslucentBackground);
 	// This is necessary for some theses to display active selections properly
-	setStyleSheet("background: none");
+	setStyleSheet("QWidget { background: none; }");
 
 	_running->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Maximum);
 	_running->setChecked(!_macro->Paused());
-	_running->setStyleSheet("background: none");
+	_running->setStyleSheet("QWidget { background: none; }");
 	_running->setToolTip(obs_module_text(
 		"AdvSceneSwitcher.macroTab.tooltip.macroPauseCheckbox"));
 
