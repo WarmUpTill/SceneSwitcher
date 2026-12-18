@@ -320,6 +320,21 @@ void DecrementVariableRef(MacroSegment *segment)
 	segment->_variableRefs--;
 }
 
+static QString getFrameStyleSheet(const QString &objectName, int borderAlpha,
+				  int backgroundAlpha)
+{
+	return QString("#%1 {"
+		       "border-color: rgba(0, 0, 0, %2);"
+		       "border-width: 2px;"
+		       "border-style: dashed;"
+		       "border-radius: 4px;"
+		       "background-color: rgba(0, 0, 0, %3);"
+		       "}")
+		.arg(objectName)
+		.arg(borderAlpha)
+		.arg(backgroundAlpha);
+}
+
 MacroSegmentEdit::MacroSegmentEdit(QWidget *parent)
 	: QWidget(parent),
 	  _section(new Section(300)),
@@ -363,22 +378,13 @@ MacroSegmentEdit::MacroSegmentEdit(QWidget *parent)
 	_dropLineBelow->setLineWidth(3);
 	_dropLineBelow->setFixedHeight(11);
 
+	const bool isLightTheme = GetThemeTypeName() == "Light";
 	_borderFrame->setObjectName("border");
-	_borderFrame->setStyleSheet("#border {"
-				    "border-color: rgba(0, 0, 0, 255);"
-				    "border-width: 2px;"
-				    "border-style: dashed;"
-				    "border-radius: 4px;"
-				    "background-color: rgba(0,0,0,100);"
-				    "}");
+	_borderFrame->setStyleSheet(getFrameStyleSheet(
+		"border", isLightTheme ? 120 : 255, isLightTheme ? 45 : 100));
 	_noBorderframe->setObjectName("noBorder");
-	_noBorderframe->setStyleSheet("#noBorder {"
-				      "border-color: rgba(0, 0, 0, 0);"
-				      "border-width: 2px;"
-				      "border-style: dashed;"
-				      "border-radius: 4px;"
-				      "background-color: rgba(0,0,0,50);"
-				      "}");
+	_noBorderframe->setStyleSheet(
+		getFrameStyleSheet("noBorder", 0, isLightTheme ? 20 : 50));
 	_frame->setObjectName("frameWrapper");
 	_frame->setStyleSheet("#frameWrapper {"
 			      "border-width: 2px;"
