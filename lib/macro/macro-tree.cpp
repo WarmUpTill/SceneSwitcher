@@ -43,6 +43,8 @@ MacroTreeItem::MacroTreeItem(MacroTree *tree, std::shared_ptr<Macro> macroItem,
 	_running->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Maximum);
 	_running->setChecked(!_macro->Paused());
 	_running->setStyleSheet("background: none");
+	_running->setToolTip(obs_module_text(
+		"AdvSceneSwitcher.macroTab.tooltip.macroPauseCheckbox"));
 
 	_label->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
 	_label->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
