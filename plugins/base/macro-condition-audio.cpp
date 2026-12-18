@@ -4,9 +4,12 @@
 #include "macro-helpers.hpp"
 #include "selection-helpers.hpp"
 
+#include <algorithm>
+
 namespace advss {
 
 constexpr int64_t nsPerMs = 1000000;
+constexpr float minVolumeDB = -100.0f;
 const std::string MacroConditionAudio::id = "audio";
 
 bool MacroConditionAudio::_registered = MacroConditionFactory::Register(
@@ -143,9 +146,9 @@ bool MacroConditionAudio::CheckVolumeCondition()
 	OBSSourceAutoRelease source =
 		obs_weak_source_get_source(_audioSource.GetSource());
 
-	float curVolume =
-		_useDb ? PercentToDecibel(obs_source_get_volume(source))
-		       : obs_source_get_volume(source);
+	const float volume = obs_source_get_volume(source);
+	const float volumeDB = PercentToDecibel(volume);
+	float curVolume = _useDb ? volumeDB : volume;
 	bool muted = obs_source_muted(source);
 
 	switch (_volumeCondition) {
@@ -186,6 +189,11 @@ bool MacroConditionAudio::CheckVolumeCondition()
 	}
 
 	SetTempVarValue("configured_volume", std::to_string(curVolume));
+	SetTempVarValue("configured_volume_percent",
+			std::to_string(volume * 100.0f));
+	// Variables containing "-inf" cannot be converted to a number
+	SetTempVarValue("configured_volume_db",
+			std::to_string(std::max(volumeDB, minVolumeDB)));
 	SetTempVarValue("muted", (source && muted) ? "true" : "false");
 
 	return ret && source;
@@ -423,6 +431,18 @@ void MacroConditionAudio::SetupTempVars()
 				"AdvSceneSwitcher.tempVar.audio.configured_volume"),
 			obs_module_text(
 				"AdvSceneSwitcher.tempVar.audio.configured_volume.description"));
+		AddTempvar(
+			"configured_volume_percent",
+			obs_module_text(
+				"AdvSceneSwitcher.tempVar.audio.configured_volume_percent"),
+			obs_module_text(
+				"AdvSceneSwitcher.tempVar.audio.configured_volume_percent.description"));
+		AddTempvar(
+			"configured_volume_db",
+			obs_module_text(
+				"AdvSceneSwitcher.tempVar.audio.configured_volume_db"),
+			obs_module_text(
+				"AdvSceneSwitcher.tempVar.audio.configured_volume_db.description"));
 		AddTempvar("muted",
 			   obs_module_text(
 				   "AdvSceneSwitcher.tempVar.audio.muted"));
