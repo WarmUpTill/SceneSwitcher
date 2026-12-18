@@ -66,6 +66,37 @@ static std::shared_ptr<advss::Variable> addVariable(const std::string &name)
 	return variable;
 }
 
+TEST_CASE("Variable to int conversion", "[variable]")
+{
+	advss::Variable variable;
+	const auto toInt = [&variable](const std::string &value) {
+		variable.SetValue(value);
+		return variable.IntValue();
+	};
+
+	REQUIRE(toInt("35") == 35);
+	REQUIRE(toInt("-35") == -35);
+	REQUIRE(toInt("35.000000") == 35);
+	REQUIRE(toInt("35.4") == 35);
+	REQUIRE(toInt("35.5") == 36);
+	REQUIRE(toInt("-35.5") == -36);
+	REQUIRE(toInt("0.4") == 0);
+	REQUIRE(toInt("142857.142857143") == 142857);
+	REQUIRE(toInt("1.5e+06") == 1500000);
+
+	REQUIRE_FALSE(toInt("").has_value());
+	REQUIRE_FALSE(toInt("abc").has_value());
+	REQUIRE_FALSE(toInt("35abc").has_value());
+	REQUIRE_FALSE(toInt("1e10").has_value());
+	REQUIRE_FALSE(toInt("-1e10").has_value());
+	REQUIRE_FALSE(toInt("inf").has_value());
+	REQUIRE_FALSE(toInt("-inf").has_value());
+	REQUIRE_FALSE(toInt("nan").has_value());
+
+	variable.SetValue(1000000.0 / 7.0);
+	REQUIRE(variable.IntValue() == 142857);
+}
+
 TEST_CASE("VariableRef", "[variable]")
 {
 	auto var = addVariable("var");
