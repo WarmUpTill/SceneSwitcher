@@ -163,6 +163,7 @@ bool AdvSceneSwitcher::eventFilter(QObject *obj, QEvent *event)
 			} else if (pressedKey == Qt::Key_D &&
 				   keyEvent->modifiers() ==
 					   Qt::ControlModifier &&
+				   !keyEvent->isAutoRepeat() &&
 				   ui->macros->SingleItemSelected() &&
 				   !ui->macros->GroupsSelected()) {
 				CopyMacro();
