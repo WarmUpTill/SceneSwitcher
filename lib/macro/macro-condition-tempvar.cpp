@@ -49,7 +49,7 @@ static bool isNumber(const TempVariable &var)
 		return false;
 	}
 
-	return GetDouble(*value).has_value();
+	return IsValidNumber(*value);
 }
 
 static bool compareNumber(const TempVariable &var, double value, bool less)
