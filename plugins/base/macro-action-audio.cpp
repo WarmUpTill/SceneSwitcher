@@ -451,7 +451,7 @@ MacroActionAudioEdit::MacroActionAudioEdit(
 		  obs_module_text(
 			  "AdvSceneSwitcher.action.audio.balance.description"))),
 	  _track(new VariableSpinBox),
-	  _volumePercent(new VariableSpinBox),
+	  _volumePercent(new VariableDoubleSpinBox),
 	  _volumeDB(new VariableDoubleSpinBox),
 	  _percentDBToggle(new QPushButton),
 	  _fade(new QCheckBox),
@@ -509,8 +509,8 @@ MacroActionAudioEdit::MacroActionAudioEdit(
 		this, SLOT(TrackChanged(const NumberVariable<int> &)));
 	QWidget::connect(
 		_volumePercent,
-		SIGNAL(NumberVariableChanged(const NumberVariable<int> &)),
-		this, SLOT(VolumeChanged(const NumberVariable<int> &)));
+		SIGNAL(NumberVariableChanged(const NumberVariable<double> &)),
+		this, SLOT(VolumeChanged(const NumberVariable<double> &)));
 	QWidget::connect(
 		_volumeDB,
 		SIGNAL(NumberVariableChanged(const NumberVariable<double> &)),
@@ -728,7 +728,7 @@ void MacroActionAudioEdit::PercentDBClicked()
 	SetWidgetVisibility();
 }
 
-void MacroActionAudioEdit::VolumeChanged(const NumberVariable<int> &value)
+void MacroActionAudioEdit::VolumeChanged(const NumberVariable<double> &value)
 {
 	GUARD_LOADING_AND_LOCK();
 	_entryData->_volume = value;
