@@ -2,6 +2,8 @@
 #include "obs-module-helper.hpp"
 
 #include <climits>
+#include <cmath>
+#include <limits>
 #ifdef EXPRTK_SUPPORT
 #include <exprtk.hpp>
 #include <random>
@@ -37,11 +39,19 @@ std::variant<double, std::string> EvalMathExpression(const std::string &expr)
 
 bool IsValidNumber(const std::string &str)
 {
-	return GetDouble(str).has_value();
+	const auto value = GetDouble(str);
+	return value.has_value() && !std::isnan(*value);
 }
 
 std::optional<double> GetDouble(const std::string &str)
 {
+	if (str == "inf") {
+		return std::numeric_limits<double>::infinity();
+	}
+	if (str == "-inf") {
+		return -std::numeric_limits<double>::infinity();
+	}
+
 	char *end = nullptr;
 	double value = std::strtod(str.c_str(), &end);
 

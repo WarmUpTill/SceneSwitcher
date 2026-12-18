@@ -1,5 +1,6 @@
 #include "macro-condition-variable.hpp"
 #include "layout-helpers.hpp"
+#include "math-helpers.hpp"
 
 namespace advss {
 
@@ -34,7 +35,7 @@ const static std::map<MacroConditionVariable::Condition, std::string>
 
 static bool isNumber(const Variable &var)
 {
-	return var.DoubleValue().has_value();
+	return IsValidNumber(var.Value());
 }
 
 static bool compareNumber(const Variable &var, double value, bool less)
