@@ -46,6 +46,12 @@ static bool isValidData(const QString &json)
 	return !!data;
 }
 
+static QString getImportJson(const QString &input)
+{
+	const auto json = decompressMacroString(input);
+	return isValidData(json) ? json : input;
+}
+
 static bool runImportPrompts(obs_data_t *data)
 {
 	auto prompts = LoadImportPrompts(data);
@@ -299,6 +305,9 @@ MacroExportImportDialog::MacroExportImportDialog(
 	  _baseJson(baseJson),
 	  _macros(macros),
 	  _importExportString(new QPlainTextEdit(this)),
+	  _importError(new QLabel(
+		  obs_module_text("AdvSceneSwitcher.macroTab.import.invalid"),
+		  this)),
 	  _usePlainText(new QCheckBox(obs_module_text(
 		  "AdvSceneSwitcher.macroTab.export.usePlainText"))),
 	  _editImportPrompts(new QPushButton(obs_module_text(
@@ -313,6 +322,11 @@ MacroExportImportDialog::MacroExportImportDialog(
 	}
 
 	_importExportString->setReadOnly(type == Type::EXPORT_MACRO);
+	connect(_importExportString, &QPlainTextEdit::textChanged, _importError,
+		&QWidget::hide);
+
+	_importError->setProperty("class", "text-danger");
+	_importError->hide();
 
 	auto label = new QLabel(obs_module_text(
 		type == Type::EXPORT_MACRO
@@ -327,7 +341,13 @@ MacroExportImportDialog::MacroExportImportDialog(
 		buttons = new QDialogButtonBox(QDialogButtonBox::Ok |
 					       QDialogButtonBox::Cancel);
 	}
-	connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+	if (type == Type::IMPORT_MACRO) {
+		connect(buttons, &QDialogButtonBox::accepted, this,
+			&MacroExportImportDialog::AcceptImport);
+	} else {
+		connect(buttons, &QDialogButtonBox::accepted, this,
+			&QDialog::accept);
+	}
 	connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 	buttons->setCenterButtons(true);
 
@@ -362,6 +382,7 @@ MacroExportImportDialog::MacroExportImportDialog(
 	} else {
 		layout->addWidget(label);
 		layout->addWidget(_importExportString);
+		layout->addWidget(_importError);
 		layout->addWidget(_usePlainText);
 		layout->addWidget(_editImportPrompts);
 	}
@@ -454,6 +475,15 @@ void MacroExportImportDialog::FitExtensionSection()
 	_splitter->setSizes(sizes);
 }
 
+void MacroExportImportDialog::AcceptImport()
+{
+	if (!isValidData(getImportJson(_importExportString->toPlainText()))) {
+		_importError->show();
+		return;
+	}
+	accept();
+}
+
 void MacroExportImportDialog::EditImportPrompts()
 {
 	if (!MacroExportPromptsDialog::Edit(this, _promptsState)) {
@@ -502,16 +532,11 @@ bool MacroExportImportDialog::ImportMacros(QString &json)
 		return false;
 	}
 
-	json = decompressMacroString(dialog._importExportString->toPlainText());
-	if (!isValidData(json)) {
-		// Fallback: support raw (uncompressed) JSON pasted directly.
-		json = dialog._importExportString->toPlainText();
-	}
-
+	json = getImportJson(dialog._importExportString->toPlainText());
 	OBSDataAutoRelease data =
 		obs_data_create_from_json(json.toStdString().c_str());
 	if (!data) {
-		return true;
+		return false;
 	}
 
 	if (!runImportPrompts(data)) {
