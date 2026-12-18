@@ -4,6 +4,7 @@
 #include <QListWidget>
 #include <QTextStream>
 
+#include <limits>
 #include <sstream>
 
 namespace advss {
@@ -54,6 +55,7 @@ bool CompareIgnoringLineEnding(QString &s1, QString &s2)
 std::string ToString(double value)
 {
 	std::stringstream stream;
+	stream.precision(std::numeric_limits<double>::digits10);
 	stream << value;
 	return stream.str();
 }
