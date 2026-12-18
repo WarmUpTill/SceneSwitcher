@@ -460,14 +460,25 @@ bool MacroSegmentEdit::eventFilter(QObject *obj, QEvent *ev)
 
 void MacroSegmentEdit::HeaderInfoChanged(const QString &text)
 {
-	if (Data() && Data()->GetUseCustomLabel()) {
-		_headerInfo->show();
-		_headerInfo->setText(
-			QString::fromStdString(Data()->GetCustomLabel()));
-		return;
+	const bool useCustomLabel = Data() && Data()->GetUseCustomLabel();
+	_headerText = useCustomLabel
+			      ? QString::fromStdString(Data()->GetCustomLabel())
+			      : text;
+	UpdateHeaderInfo();
+}
+
+void MacroSegmentEdit::UpdateHeaderInfo()
+{
+	QStringList parts;
+	if (!_headerText.isEmpty()) {
+		parts << _headerText;
 	}
-	_headerInfo->setVisible(!text.isEmpty());
-	_headerInfo->setText(text);
+	if (_showAsDisabled) {
+		parts << obs_module_text(
+			"AdvSceneSwitcher.macroTab.segment.disabled");
+	}
+	_headerInfo->setVisible(!parts.isEmpty());
+	_headerInfo->setText(parts.join(" "));
 }
 
 void MacroSegmentEdit::Collapsed(bool collapsed) const
@@ -485,6 +496,11 @@ void MacroSegmentEdit::SetDisableEffect(bool value)
 		_section->setGraphicsEffect(effect);
 	} else {
 		_section->setGraphicsEffect(nullptr);
+	}
+
+	if (_showAsDisabled != value) {
+		_showAsDisabled = value;
+		UpdateHeaderInfo();
 	}
 }
 

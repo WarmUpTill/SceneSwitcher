@@ -171,6 +171,10 @@ private:
 	};
 
 	void ShowDropLine(DropLineState);
+	void UpdateHeaderInfo();
+
+	QString _headerText;
+	bool _showAsDisabled = false;
 
 	// The reason for using two separate frame widgets, each with their own
 	// stylesheet, and changing their visibility vs. using a single frame
