@@ -978,6 +978,36 @@ static void setupEnableContextMenuEntry(MacroSegmentEdit *segmentEdit,
 			 });
 }
 
+static void setupMoveContextMenuEntries(
+	MacroEdit *edit, const std::function<void(MacroEdit *, int)> &moveUp,
+	const std::function<void(MacroEdit *, int)> &moveDown,
+	const std::function<void(MacroEdit *, int)> &select, const QPoint &pos,
+	MacroSegmentList *list, QMenu &menu)
+{
+	const auto idx = list->IndexAt(pos);
+	if (idx == -1) {
+		return;
+	}
+
+	auto up = menu.addAction(
+		obs_module_text("AdvSceneSwitcher.macroTab.segment.moveUp"),
+		edit, [edit, moveUp, select, idx]() {
+			moveUp(edit, idx);
+			select(edit, idx - 1);
+		});
+	up->setShortcut(QKeySequence("Alt+Up"));
+	up->setEnabled(idx > 0);
+
+	auto down = menu.addAction(
+		obs_module_text("AdvSceneSwitcher.macroTab.segment.moveDown"),
+		edit, [edit, moveDown, select, idx]() {
+			moveDown(edit, idx);
+			select(edit, idx + 1);
+		});
+	down->setShortcut(QKeySequence("Alt+Down"));
+	down->setEnabled(idx < list->ContentLayout()->count() - 1);
+}
+
 static bool handleCustomLabelRename(MacroSegmentEdit *segmentEdit)
 {
 	std::string label;
@@ -1053,6 +1083,9 @@ static void setupSegmentLabelContextMenuEntries(MacroSegmentEdit *segmentEdit,
 void MacroEdit::SetupContextMenu(
 	const QPoint &pos, const std::function<void(MacroEdit *, int)> &remove,
 	const std::function<void(MacroEdit *, int)> &duplicate,
+	const std::function<void(MacroEdit *, int)> &moveUp,
+	const std::function<void(MacroEdit *, int)> &moveDown,
+	const std::function<void(MacroEdit *, int)> &select,
 	const std::function<void(MacroEdit *)> &expand,
 	const std::function<void(MacroEdit *)> &collapse,
 	const std::function<void(MacroEdit *)> &maximize,
@@ -1068,6 +1101,9 @@ void MacroEdit::SetupContextMenu(
 	menu.addSeparator();
 	setupRemoveContextMenuEnry(this, remove, pos, list, menu);
 	setupEnableContextMenuEntry(segmentEdit, menu);
+	menu.addSeparator();
+	setupMoveContextMenuEntries(this, moveUp, moveDown, select, pos, list,
+				    menu);
 	menu.addSeparator();
 	setupSegmentLabelContextMenuEntries(segmentEdit, menu);
 	menu.addSeparator();
@@ -1087,6 +1123,9 @@ void MacroEdit::ShowMacroActionsContextMenu(const QPoint &pos)
 {
 	SetupContextMenu(pos, &MacroEdit::RemoveMacroAction,
 			 &MacroEdit::DuplicateMacroAction,
+			 &MacroEdit::MoveMacroActionUp,
+			 &MacroEdit::MoveMacroActionDown,
+			 &MacroEdit::MacroActionSelectionChanged,
 			 &MacroEdit::ExpandAllActions,
 			 &MacroEdit::CollapseAllActions,
 			 &MacroEdit::MaximizeActions,
@@ -1097,6 +1136,9 @@ void MacroEdit::ShowMacroElseActionsContextMenu(const QPoint &pos)
 {
 	SetupContextMenu(pos, &MacroEdit::RemoveMacroElseAction,
 			 &MacroEdit::DuplicateMacroElseAction,
+			 &MacroEdit::MoveMacroElseActionUp,
+			 &MacroEdit::MoveMacroElseActionDown,
+			 &MacroEdit::MacroElseActionSelectionChanged,
 			 &MacroEdit::ExpandAllElseActions,
 			 &MacroEdit::CollapseAllElseActions,
 			 &MacroEdit::MaximizeElseActions,
@@ -1107,6 +1149,9 @@ void MacroEdit::ShowMacroConditionsContextMenu(const QPoint &pos)
 {
 	SetupContextMenu(pos, &MacroEdit::RemoveMacroCondition,
 			 &MacroEdit::DuplicateMacroCondition,
+			 &MacroEdit::MoveMacroConditionUp,
+			 &MacroEdit::MoveMacroConditionDown,
+			 &MacroEdit::MacroConditionSelectionChanged,
 			 &MacroEdit::ExpandAllConditions,
 			 &MacroEdit::CollapseAllConditions,
 			 &MacroEdit::MaximizeConditions,
