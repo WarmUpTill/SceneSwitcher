@@ -22,6 +22,9 @@
 
 #include <QColor>
 #include <QMenu>
+#include <QShortcut>
+
+#include <regex>
 
 namespace advss {
 
@@ -62,18 +65,32 @@ static bool newMacroNameIsValid(const std::string &name)
 	return false;
 }
 
-bool AdvSceneSwitcher::AddNewMacro(std::shared_ptr<Macro> &res,
-				   std::string &name, std::string format)
+static std::string getMacroCopyName(const std::string &name)
 {
-	QString fmt;
-	int i = 1;
-	if (format.empty()) {
-		fmt = QString(obs_module_text(
-			"AdvSceneSwitcher.macroTab.defaultname"));
-	} else {
-		fmt = QString::fromStdString(format);
-		i = 2;
+	// Digits are limited to avoid exceeding the range of int
+	static const std::regex numberSuffix(" ([1-9][0-9]{0,8})$");
+
+	std::string baseName = name;
+	int i = 2;
+	std::smatch match;
+	if (std::regex_search(name, match, numberSuffix)) {
+		baseName = match.prefix();
+		i = std::stoi(match[1]) + 1;
 	}
+
+	std::string copyName = baseName + " " + std::to_string(i);
+	while (macroNameExists(copyName)) {
+		copyName = baseName + " " + std::to_string(++i);
+	}
+	return copyName;
+}
+
+bool AdvSceneSwitcher::AddNewMacro(std::shared_ptr<Macro> &res,
+				   std::string &name)
+{
+	const QString fmt(
+		obs_module_text("AdvSceneSwitcher.macroTab.defaultname"));
+	int i = 1;
 
 	QString placeHolderText = fmt.arg(i);
 	while ((macroNameExists(placeHolderText.toUtf8().constData()))) {
@@ -355,9 +372,6 @@ void AdvSceneSwitcher::ImportMacros()
 	OBSDataAutoRelease data =
 		obs_data_create_from_json(json.toStdString().c_str());
 	if (!data) {
-		DisplayMessage(obs_module_text(
-			"AdvSceneSwitcher.macroTab.import.invalid"));
-		ImportMacros();
 		return;
 	}
 
@@ -623,6 +637,16 @@ void AdvSceneSwitcher::SetupMacroTab()
 				ui->macroSearchRegex,
 				ui->macroSearchShowSettings,
 				[this]() { ui->macros->RefreshFilter(); });
+	auto searchShortcut = new QShortcut(QKeySequence("Ctrl+F"),
+					    ui->macroListMacroEditSplitter);
+	searchShortcut->setContext(Qt::WidgetWithChildrenShortcut);
+	connect(searchShortcut, &QShortcut::activated, this, [this]() {
+		if (!ui->macroSearchText->isVisible()) {
+			return;
+		}
+		ui->macroSearchText->setFocus(Qt::ShortcutFocusReason);
+		ui->macroSearchText->selectAll();
+	});
 
 	static const std::vector<
 		std::pair<Macro::ActionTriggerMode, const char *>>
@@ -675,18 +699,21 @@ void AdvSceneSwitcher::ShowMacroContextMenu(const QPoint &pos)
 	auto copy = menu.addAction(
 		obs_module_text("AdvSceneSwitcher.macroTab.copy"), this,
 		&AdvSceneSwitcher::CopyMacro);
-	copy->setEnabled(ui->macros->SingleItemSelected() &&
+	copy->setShortcut(QKeySequence("Ctrl+D"));
+	copy->setEnabled(!ui->macros->SelectionEmpty() &&
 			 !ui->macros->GroupsSelected());
 	menu.addSeparator();
 
 	auto rename = menu.addAction(
 		obs_module_text("AdvSceneSwitcher.macroTab.rename"), this,
 		&AdvSceneSwitcher::RenameSelectedMacro);
+	rename->setShortcut(QKeySequence("F2"));
 	rename->setEnabled(ui->macros->SingleItemSelected());
 
 	auto remove = menu.addAction(
 		obs_module_text("AdvSceneSwitcher.macroTab.remove"), this,
 		&AdvSceneSwitcher::on_macroRemove_clicked);
+	remove->setShortcut(QKeySequence("Del"));
 	remove->setDisabled(ui->macros->SelectionEmpty());
 	menu.addSeparator();
 
@@ -734,30 +761,39 @@ void AdvSceneSwitcher::ShowMacroContextMenu(const QPoint &pos)
 
 void AdvSceneSwitcher::CopyMacro()
 {
-	const auto macro = GetSelectedMacro();
-	if (!macro) {
+	// Unlike the selection itself the result is sorted by tree position
+	const auto macros = GetOutermostMacros(GetSelectedMacros());
+	if (macros.empty()) {
 		return;
 	}
 
-	std::string format = macro->Name() + " %1";
-	std::string name;
-	std::shared_ptr<Macro> newMacro;
-	if (!AddNewMacro(newMacro, name, format)) {
-		return;
+	std::vector<std::shared_ptr<Macro>> copies;
+	{
+		// Avoid setting up the macro edit area for every single copy
+		const QSignalBlocker blocker(ui->macros);
+		for (const auto &macro : macros) {
+			const auto name = getMacroCopyName(macro->Name());
+			auto newMacro = std::make_shared<Macro>(
+				name, GetGlobalMacroSettings());
+
+			OBSDataAutoRelease data = obs_data_create();
+			macro->Save(data, true);
+			newMacro->Load(data);
+			newMacro->PostLoad();
+			newMacro->SetName(name);
+			RunAndClearPostLoadSteps();
+			Macro::PrepareMoveToGroup(macro->Parent(), newMacro);
+
+			ui->macros->Add(newMacro, macro);
+			MacroSignalManager::Instance()->Add(
+				QString::fromStdString(name));
+			RegisterMacroAddUndoRedo(name);
+			copies.emplace_back(newMacro);
+		}
 	}
 
-	OBSDataAutoRelease data = obs_data_create();
-	macro->Save(data, true);
-	newMacro->Load(data);
-	newMacro->PostLoad();
-	newMacro->SetName(name);
-	RunAndClearPostLoadSteps();
-	Macro::PrepareMoveToGroup(macro->Parent(), newMacro);
-
-	ui->macros->Add(newMacro, macro);
 	disableAddButtonHighlight();
-	MacroSignalManager::Instance()->Add(QString::fromStdString(name));
-	RegisterMacroAddUndoRedo(name);
+	ui->macros->Select(copies);
 }
 
 void AdvSceneSwitcher::PauseSelectedMacros()

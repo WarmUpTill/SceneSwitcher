@@ -130,6 +130,9 @@ MacroConditionEdit::MacroConditionEdit(
 	Logic::PopulateLogicTypeSelection(_logicSelection, isRootCondition);
 	populateConditionSelection(_conditionSelection);
 
+	_enable->setToolTip(obs_module_text(
+		"AdvSceneSwitcher.macroTab.tooltip.conditionEnableSwitch"));
+
 	_section->AddHeaderWidget(_enable);
 	_section->AddHeaderWidget(_logicSelection);
 	_section->AddHeaderWidget(_conditionSelection);
@@ -174,6 +177,12 @@ void MacroConditionEdit::ConditionEnableChanged(bool value)
 	auto lock = LockContext();
 	(*_entryData)->SetEnabled(value);
 	SetDisableEffect(!value);
+}
+
+void MacroConditionEdit::SetSegmentEnabled(bool enabled)
+{
+	_enable->setChecked(enabled);
+	ConditionEnableChanged(enabled);
 }
 
 bool MacroConditionEdit::IsRootNode() const

@@ -86,6 +86,7 @@ private slots:
 			    obs_data_t *data);
 	void AddMacroAction(int idx);
 	void RemoveMacroAction(int idx);
+	void DuplicateMacroAction(int idx);
 	void MoveMacroActionUp(int idx);
 	void MoveMacroActionDown(int idx);
 	void MacroElseActionSelectionChanged(int idx);
@@ -94,6 +95,7 @@ private slots:
 				obs_data_t *data);
 	void AddMacroElseAction(int idx);
 	void RemoveMacroElseAction(int idx);
+	void DuplicateMacroElseAction(int idx);
 	void MoveMacroElseActionUp(int idx);
 	void MoveMacroElseActionDown(int idx);
 	void MacroConditionSelectionChanged(int idx);
@@ -102,6 +104,7 @@ private slots:
 	void AddMacroCondition(Macro *macro, int idx, const std::string &id,
 			       obs_data_t *data, Logic::Type logic);
 	void RemoveMacroCondition(int idx);
+	void DuplicateMacroCondition(int idx);
 	void MoveMacroConditionUp(int idx);
 	void MoveMacroConditionDown(int idx);
 	void HighlightControls() const;
@@ -125,6 +128,10 @@ private:
 	void
 	SetupContextMenu(const QPoint &pos,
 			 const std::function<void(MacroEdit *, int)> &remove,
+			 const std::function<void(MacroEdit *, int)> &duplicate,
+			 const std::function<void(MacroEdit *, int)> &moveUp,
+			 const std::function<void(MacroEdit *, int)> &moveDown,
+			 const std::function<void(MacroEdit *, int)> &select,
 			 const std::function<void(MacroEdit *)> &expand,
 			 const std::function<void(MacroEdit *)> &collapse,
 			 const std::function<void(MacroEdit *)> &maximize,

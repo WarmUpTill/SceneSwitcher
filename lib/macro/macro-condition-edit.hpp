@@ -44,6 +44,7 @@ public:
 	void SetupWidgets(bool basicSetup = false);
 	void SetEntryData(std::shared_ptr<MacroCondition> *);
 	void FocusTypeSelection() override;
+	void SetSegmentEnabled(bool) override;
 
 private slots:
 	void LogicSelectionChanged(int idx);

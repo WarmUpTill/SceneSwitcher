@@ -25,8 +25,18 @@
 #include <QGraphicsOpacityEffect>
 #include <QMenu>
 #include <QPropertyAnimation>
+#include <QShortcut>
 
 namespace advss {
+
+static void addSegmentListShortcut(MacroSegmentList *list, const char *key,
+				   const std::function<void()> &callback)
+{
+	auto shortcut = new QShortcut(QKeySequence(key), list);
+	// Macro edits can be nested, so only the focused list may react
+	shortcut->setContext(Qt::WidgetShortcut);
+	QObject::connect(shortcut, &QShortcut::activated, list, callback);
+}
 
 static void moveControlsToSplitter(QSplitter *splitter, int idx,
 				   QLayoutItem *item)
@@ -186,6 +196,27 @@ MacroEdit::MacroEdit(QWidget *parent, QStringList helpMsg)
 	timer->start(1500);
 
 	SetupSegmentCopyPasteShortcutHandlers(this);
+	addSegmentListShortcut(ui->conditionsList, "Del", [this]() {
+		RemoveMacroCondition(currentConditionIdx);
+	});
+	addSegmentListShortcut(ui->actionsList, "Del", [this]() {
+		RemoveMacroAction(currentActionIdx);
+	});
+	addSegmentListShortcut(ui->elseActionsList, "Del", [this]() {
+		RemoveMacroElseAction(currentElseActionIdx);
+	});
+	addSegmentListShortcut(ui->conditionsList, "Alt+Up",
+			       [this]() { on_conditionUp_clicked(); });
+	addSegmentListShortcut(ui->conditionsList, "Alt+Down",
+			       [this]() { on_conditionDown_clicked(); });
+	addSegmentListShortcut(ui->actionsList, "Alt+Up",
+			       [this]() { on_actionUp_clicked(); });
+	addSegmentListShortcut(ui->actionsList, "Alt+Down",
+			       [this]() { on_actionDown_clicked(); });
+	addSegmentListShortcut(ui->elseActionsList, "Alt+Up",
+			       [this]() { on_elseActionUp_clicked(); });
+	addSegmentListShortcut(ui->elseActionsList, "Alt+Down",
+			       [this]() { on_elseActionDown_clicked(); });
 }
 
 void MacroEdit::SetMacro(const std::shared_ptr<Macro> &macro)
@@ -870,6 +901,7 @@ static void setupCopyPasteContextMenuEnry(MacroEdit *edit,
 	auto copy = menu.addAction(
 		obs_module_text("AdvSceneSwitcher.macroTab.segment.copy"), edit,
 		[edit]() { edit->CopyMacroSegment(); });
+	copy->setShortcut(QKeySequence("Ctrl+C"));
 	copy->setEnabled(!!segmentEdit);
 
 	bool pasteAsElseAction = true;
@@ -890,7 +922,21 @@ static void setupCopyPasteContextMenuEnry(MacroEdit *edit,
 			SetCopySegmentTargetActionType(pasteAsElseAction);
 			edit->PasteMacroSegment();
 		});
+	paste->setShortcut(QKeySequence("Ctrl+V"));
 	paste->setEnabled(MacroSegmentIsInClipboard());
+}
+
+static void setupDuplicateContextMenuEntry(
+	MacroEdit *edit, const std::function<void(MacroEdit *, int)> &duplicate,
+	const QPoint &pos, MacroSegmentList *list, QMenu &menu)
+{
+	const auto segmentEditIndex = list->IndexAt(pos);
+	auto duplicateAction = menu.addAction(
+		obs_module_text("AdvSceneSwitcher.macroTab.segment.duplicate"),
+		edit, [edit, duplicate, segmentEditIndex]() {
+			duplicate(edit, segmentEditIndex);
+		});
+	duplicateAction->setEnabled(segmentEditIndex != -1);
 }
 
 static void setupRemoveContextMenuEnry(
@@ -902,11 +948,64 @@ static void setupRemoveContextMenuEnry(
 		return;
 	}
 
-	menu.addAction(
+	auto removeAction = menu.addAction(
 		obs_module_text("AdvSceneSwitcher.macroTab.segment.remove"),
 		edit, [edit, remove, segmentEditIndex]() {
 			remove(edit, segmentEditIndex);
 		});
+	removeAction->setShortcut(QKeySequence("Del"));
+}
+
+static void setupEnableContextMenuEntry(MacroSegmentEdit *segmentEdit,
+					QMenu &menu)
+{
+	if (!segmentEdit) {
+		return;
+	}
+
+	auto segment = segmentEdit->Data();
+	if (!segment) {
+		return;
+	}
+
+	auto enable = menu.addAction(
+		obs_module_text("AdvSceneSwitcher.macroTab.segment.enabled"));
+	enable->setCheckable(true);
+	enable->setChecked(segment->Enabled());
+	QWidget::connect(enable, &QAction::toggled, segmentEdit,
+			 [segmentEdit](bool checked) {
+				 segmentEdit->SetSegmentEnabled(checked);
+			 });
+}
+
+static void setupMoveContextMenuEntries(
+	MacroEdit *edit, const std::function<void(MacroEdit *, int)> &moveUp,
+	const std::function<void(MacroEdit *, int)> &moveDown,
+	const std::function<void(MacroEdit *, int)> &select, const QPoint &pos,
+	MacroSegmentList *list, QMenu &menu)
+{
+	const auto idx = list->IndexAt(pos);
+	if (idx == -1) {
+		return;
+	}
+
+	auto up = menu.addAction(
+		obs_module_text("AdvSceneSwitcher.macroTab.segment.moveUp"),
+		edit, [edit, moveUp, select, idx]() {
+			moveUp(edit, idx);
+			select(edit, idx - 1);
+		});
+	up->setShortcut(QKeySequence("Alt+Up"));
+	up->setEnabled(idx > 0);
+
+	auto down = menu.addAction(
+		obs_module_text("AdvSceneSwitcher.macroTab.segment.moveDown"),
+		edit, [edit, moveDown, select, idx]() {
+			moveDown(edit, idx);
+			select(edit, idx + 1);
+		});
+	down->setShortcut(QKeySequence("Alt+Down"));
+	down->setEnabled(idx < list->ContentLayout()->count() - 1);
 }
 
 static bool handleCustomLabelRename(MacroSegmentEdit *segmentEdit)
@@ -983,6 +1082,10 @@ static void setupSegmentLabelContextMenuEntries(MacroSegmentEdit *segmentEdit,
 
 void MacroEdit::SetupContextMenu(
 	const QPoint &pos, const std::function<void(MacroEdit *, int)> &remove,
+	const std::function<void(MacroEdit *, int)> &duplicate,
+	const std::function<void(MacroEdit *, int)> &moveUp,
+	const std::function<void(MacroEdit *, int)> &moveDown,
+	const std::function<void(MacroEdit *, int)> &select,
 	const std::function<void(MacroEdit *)> &expand,
 	const std::function<void(MacroEdit *)> &collapse,
 	const std::function<void(MacroEdit *)> &maximize,
@@ -994,8 +1097,13 @@ void MacroEdit::SetupContextMenu(
 
 	setupCopyPasteContextMenuEnry(this, ui->macroActions,
 				      ui->macroElseActions, segmentEdit, menu);
+	setupDuplicateContextMenuEntry(this, duplicate, pos, list, menu);
 	menu.addSeparator();
 	setupRemoveContextMenuEnry(this, remove, pos, list, menu);
+	setupEnableContextMenuEntry(segmentEdit, menu);
+	menu.addSeparator();
+	setupMoveContextMenuEntries(this, moveUp, moveDown, select, pos, list,
+				    menu);
 	menu.addSeparator();
 	setupSegmentLabelContextMenuEntries(segmentEdit, menu);
 	menu.addSeparator();
@@ -1014,6 +1122,10 @@ void MacroEdit::SetupContextMenu(
 void MacroEdit::ShowMacroActionsContextMenu(const QPoint &pos)
 {
 	SetupContextMenu(pos, &MacroEdit::RemoveMacroAction,
+			 &MacroEdit::DuplicateMacroAction,
+			 &MacroEdit::MoveMacroActionUp,
+			 &MacroEdit::MoveMacroActionDown,
+			 &MacroEdit::MacroActionSelectionChanged,
 			 &MacroEdit::ExpandAllActions,
 			 &MacroEdit::CollapseAllActions,
 			 &MacroEdit::MaximizeActions,
@@ -1023,6 +1135,10 @@ void MacroEdit::ShowMacroActionsContextMenu(const QPoint &pos)
 void MacroEdit::ShowMacroElseActionsContextMenu(const QPoint &pos)
 {
 	SetupContextMenu(pos, &MacroEdit::RemoveMacroElseAction,
+			 &MacroEdit::DuplicateMacroElseAction,
+			 &MacroEdit::MoveMacroElseActionUp,
+			 &MacroEdit::MoveMacroElseActionDown,
+			 &MacroEdit::MacroElseActionSelectionChanged,
 			 &MacroEdit::ExpandAllElseActions,
 			 &MacroEdit::CollapseAllElseActions,
 			 &MacroEdit::MaximizeElseActions,
@@ -1032,6 +1148,10 @@ void MacroEdit::ShowMacroElseActionsContextMenu(const QPoint &pos)
 void MacroEdit::ShowMacroConditionsContextMenu(const QPoint &pos)
 {
 	SetupContextMenu(pos, &MacroEdit::RemoveMacroCondition,
+			 &MacroEdit::DuplicateMacroCondition,
+			 &MacroEdit::MoveMacroConditionUp,
+			 &MacroEdit::MoveMacroConditionDown,
+			 &MacroEdit::MacroConditionSelectionChanged,
 			 &MacroEdit::ExpandAllConditions,
 			 &MacroEdit::CollapseAllConditions,
 			 &MacroEdit::MaximizeConditions,
@@ -1232,6 +1352,17 @@ void MacroEdit::AddMacroAction(int idx)
 	if (idx < (int)macro->Actions().size()) {
 		macro->Actions().at(idx)->FixupVarMappingRefs();
 	}
+}
+
+void MacroEdit::DuplicateMacroAction(int idx)
+{
+	auto macro = _currentMacro;
+	if (!macro || idx < 0 || idx >= (int)macro->Actions().size()) {
+		return;
+	}
+
+	AddMacroAction(idx + 1);
+	MacroActionSelectionChanged(idx + 1);
 }
 
 void MacroEdit::on_actionAdd_clicked()
@@ -1577,6 +1708,17 @@ void MacroEdit::AddMacroElseAction(int idx)
 	}
 }
 
+void MacroEdit::DuplicateMacroElseAction(int idx)
+{
+	auto macro = _currentMacro;
+	if (!macro || idx < 0 || idx >= (int)macro->ElseActions().size()) {
+		return;
+	}
+
+	AddMacroElseAction(idx + 1);
+	MacroElseActionSelectionChanged(idx + 1);
+}
+
 void MacroEdit::RemoveMacroElseAction(int idx)
 {
 	auto macro = _currentMacro;
@@ -1744,6 +1886,17 @@ void MacroEdit::AddMacroCondition(int idx)
 	if (idx < (int)macro->Conditions().size()) {
 		macro->Conditions().at(idx)->FixupVarMappingRefs();
 	}
+}
+
+void MacroEdit::DuplicateMacroCondition(int idx)
+{
+	auto macro = _currentMacro;
+	if (!macro || idx < 0 || idx >= (int)macro->Conditions().size()) {
+		return;
+	}
+
+	AddMacroCondition(idx + 1);
+	MacroConditionSelectionChanged(idx + 1);
 }
 
 void MacroEdit::AddMacroCondition(Macro *macro, int idx, const std::string &id,

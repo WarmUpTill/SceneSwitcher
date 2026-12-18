@@ -12,6 +12,7 @@
 #include <obs-data.h>
 #include <vector>
 
+class QLabel;
 class QLayout;
 class QScrollArea;
 class QSplitter;
@@ -32,6 +33,7 @@ public:
 	static bool ImportMacros(QString &json);
 
 private slots:
+	void AcceptImport();
 	void UsePlainTextChanged(int);
 	void UpdateExportString();
 	void EditImportPrompts();
@@ -63,6 +65,7 @@ private:
 	std::vector<std::shared_ptr<Macro>> _macros;
 	ExportPromptsState _promptsState;
 	QPlainTextEdit *_importExportString;
+	QLabel *_importError;
 	QCheckBox *_usePlainText;
 	QPushButton *_editImportPrompts;
 	QSplitter *_splitter = nullptr;

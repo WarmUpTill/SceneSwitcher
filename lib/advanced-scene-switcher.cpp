@@ -160,6 +160,27 @@ bool AdvSceneSwitcher::eventFilter(QObject *obj, QEvent *event)
 				RenameSelectedMacro();
 			} else if (pressedKey == Qt::Key_Delete) {
 				RemoveSelectedMacros();
+			} else if (pressedKey == Qt::Key_D &&
+				   keyEvent->modifiers() ==
+					   Qt::ControlModifier &&
+				   !keyEvent->isAutoRepeat() &&
+				   !ui->macros->SelectionEmpty() &&
+				   !ui->macros->GroupsSelected()) {
+				CopyMacro();
+			}
+
+			// Arrow keys carry the keypad modifier on macOS
+			const bool altPressed =
+				(keyEvent->modifiers() & ~Qt::KeypadModifier) ==
+				Qt::AltModifier;
+			// Consume the event so the tree does not move the selection
+			if (altPressed && pressedKey == Qt::Key_Up) {
+				on_macroUp_clicked();
+				return true;
+			}
+			if (altPressed && pressedKey == Qt::Key_Down) {
+				on_macroDown_clicked();
+				return true;
 			}
 		}
 	}

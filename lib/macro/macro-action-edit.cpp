@@ -47,6 +47,9 @@ MacroActionEdit::MacroActionEdit(QWidget *parent,
 
 	populateActionSelection(_actionSelection);
 
+	_enable->setToolTip(obs_module_text(
+		"AdvSceneSwitcher.macroTab.tooltip.actionEnableSwitch"));
+
 	_section->AddHeaderWidget(_enable);
 	_section->AddHeaderWidget(_actionSelection);
 	_section->AddHeaderWidget(_headerInfo);
@@ -179,6 +182,12 @@ void MacroActionEdit::ActionEnableChanged(bool value)
 	auto lock = LockContext();
 	(*_entryData)->SetEnabled(value);
 	SetDisableEffect(!value);
+}
+
+void MacroActionEdit::SetSegmentEnabled(bool enabled)
+{
+	_enable->setChecked(enabled);
+	ActionEnableChanged(enabled);
 }
 
 void MacroActionEdit::UpdateActionState()

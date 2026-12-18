@@ -18,6 +18,7 @@ public:
 	void SetupWidgets(bool basicSetup = false);
 	void SetEntryData(std::shared_ptr<MacroAction> *);
 	void FocusTypeSelection() override;
+	void SetSegmentEnabled(bool) override;
 
 private slots:
 	void ActionSelectionChanged(const QString &text);
