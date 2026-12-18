@@ -703,7 +703,7 @@ void AdvSceneSwitcher::ShowMacroContextMenu(const QPoint &pos)
 		obs_module_text("AdvSceneSwitcher.macroTab.copy"), this,
 		&AdvSceneSwitcher::CopyMacro);
 	copy->setShortcut(QKeySequence("Ctrl+D"));
-	copy->setEnabled(ui->macros->SingleItemSelected() &&
+	copy->setEnabled(!ui->macros->SelectionEmpty() &&
 			 !ui->macros->GroupsSelected());
 	menu.addSeparator();
 
@@ -764,26 +764,39 @@ void AdvSceneSwitcher::ShowMacroContextMenu(const QPoint &pos)
 
 void AdvSceneSwitcher::CopyMacro()
 {
-	const auto macro = GetSelectedMacro();
-	if (!macro) {
+	// Unlike the selection itself the result is sorted by tree position
+	const auto macros = GetOutermostMacros(GetSelectedMacros());
+	if (macros.empty()) {
 		return;
 	}
 
-	const auto name = getMacroCopyName(macro->Name());
-	auto newMacro = std::make_shared<Macro>(name, GetGlobalMacroSettings());
+	std::vector<std::shared_ptr<Macro>> copies;
+	{
+		// Avoid setting up the macro edit area for every single copy
+		const QSignalBlocker blocker(ui->macros);
+		for (const auto &macro : macros) {
+			const auto name = getMacroCopyName(macro->Name());
+			auto newMacro = std::make_shared<Macro>(
+				name, GetGlobalMacroSettings());
 
-	OBSDataAutoRelease data = obs_data_create();
-	macro->Save(data, true);
-	newMacro->Load(data);
-	newMacro->PostLoad();
-	newMacro->SetName(name);
-	RunAndClearPostLoadSteps();
-	Macro::PrepareMoveToGroup(macro->Parent(), newMacro);
+			OBSDataAutoRelease data = obs_data_create();
+			macro->Save(data, true);
+			newMacro->Load(data);
+			newMacro->PostLoad();
+			newMacro->SetName(name);
+			RunAndClearPostLoadSteps();
+			Macro::PrepareMoveToGroup(macro->Parent(), newMacro);
 
-	ui->macros->Add(newMacro, macro);
+			ui->macros->Add(newMacro, macro);
+			MacroSignalManager::Instance()->Add(
+				QString::fromStdString(name));
+			RegisterMacroAddUndoRedo(name);
+			copies.emplace_back(newMacro);
+		}
+	}
+
 	disableAddButtonHighlight();
-	MacroSignalManager::Instance()->Add(QString::fromStdString(name));
-	RegisterMacroAddUndoRedo(name);
+	ui->macros->Select(copies);
 }
 
 void AdvSceneSwitcher::PauseSelectedMacros()

@@ -132,6 +132,7 @@ public:
 	void AddToGroup(std::shared_ptr<Macro> item,
 			std::shared_ptr<Macro> group) const;
 	void Remove(std::shared_ptr<Macro> item) const;
+	void Select(const std::vector<std::shared_ptr<Macro>> &macros) const;
 	void Up(std::shared_ptr<Macro> item) const;
 	void Down(std::shared_ptr<Macro> item) const;
 	std::shared_ptr<Macro> GetCurrentMacro() const;
