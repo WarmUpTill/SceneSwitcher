@@ -24,6 +24,8 @@
 #include <QMenu>
 #include <QShortcut>
 
+#include <regex>
+
 namespace advss {
 
 static QObject *addPulse = nullptr;
@@ -63,18 +65,32 @@ static bool newMacroNameIsValid(const std::string &name)
 	return false;
 }
 
-bool AdvSceneSwitcher::AddNewMacro(std::shared_ptr<Macro> &res,
-				   std::string &name, std::string format)
+static std::string getMacroCopyName(const std::string &name)
 {
-	QString fmt;
-	int i = 1;
-	if (format.empty()) {
-		fmt = QString(obs_module_text(
-			"AdvSceneSwitcher.macroTab.defaultname"));
-	} else {
-		fmt = QString::fromStdString(format);
-		i = 2;
+	// Digits are limited to avoid exceeding the range of int
+	static const std::regex numberSuffix(" ([1-9][0-9]{0,8})$");
+
+	std::string baseName = name;
+	int i = 2;
+	std::smatch match;
+	if (std::regex_search(name, match, numberSuffix)) {
+		baseName = match.prefix();
+		i = std::stoi(match[1]) + 1;
 	}
+
+	std::string copyName = baseName + " " + std::to_string(i);
+	while (macroNameExists(copyName)) {
+		copyName = baseName + " " + std::to_string(++i);
+	}
+	return copyName;
+}
+
+bool AdvSceneSwitcher::AddNewMacro(std::shared_ptr<Macro> &res,
+				   std::string &name)
+{
+	const QString fmt(
+		obs_module_text("AdvSceneSwitcher.macroTab.defaultname"));
+	int i = 1;
 
 	QString placeHolderText = fmt.arg(i);
 	while ((macroNameExists(placeHolderText.toUtf8().constData()))) {
@@ -753,12 +769,8 @@ void AdvSceneSwitcher::CopyMacro()
 		return;
 	}
 
-	std::string format = macro->Name() + " %1";
-	std::string name;
-	std::shared_ptr<Macro> newMacro;
-	if (!AddNewMacro(newMacro, name, format)) {
-		return;
-	}
+	const auto name = getMacroCopyName(macro->Name());
+	auto newMacro = std::make_shared<Macro>(name, GetGlobalMacroSettings());
 
 	OBSDataAutoRelease data = obs_data_create();
 	macro->Save(data, true);
