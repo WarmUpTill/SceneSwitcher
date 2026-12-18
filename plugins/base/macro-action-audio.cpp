@@ -5,6 +5,7 @@
 #include "selection-helpers.hpp"
 
 #include <chrono>
+#include <cmath>
 
 namespace advss {
 
@@ -116,7 +117,9 @@ std::atomic_int *MacroActionAudio::GetFadeIdPtr() const
 
 float MacroActionAudio::GetVolume() const
 {
-	return _useDb ? DecibelToPercent(_volumeDB) : (float)_volume / 100.0f;
+	const float volume = _useDb ? DecibelToPercent(_volumeDB)
+				    : (float)_volume / 100.0f;
+	return std::isfinite(volume) ? volume : 0.0f;
 }
 
 void MacroActionAudio::SetVolume(float vol) const
