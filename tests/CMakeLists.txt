@@ -183,6 +183,14 @@ target_sources(
           ${ADVSS_SOURCE_DIR}/lib/variables/variable-spinbox.cpp
           ${ADVSS_SOURCE_DIR}/lib/variables/variable-string.cpp)
 
+# --- variable-spinbox --- #
+
+target_sources(
+  ${PROJECT_NAME}
+  PRIVATE test-variable-spinbox.cpp
+          ${ADVSS_SOURCE_DIR}/lib/utils/slider-spinbox.cpp
+          ${ADVSS_SOURCE_DIR}/lib/utils/slider-spinbox.hpp)
+
 # --- macro-action-variable --- #
 
 target_sources(
