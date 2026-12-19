@@ -1,6 +1,7 @@
 #pragma once
 #include "macro-action-edit.hpp"
 #include "file-selection.hpp"
+#include "log-helper.hpp"
 
 #include <obs.hpp>
 
@@ -29,6 +30,7 @@ public:
 		ENABLE_MACRO_HIGHLIGHTING,
 		DISABLE_MACRO_HIGHLIGHTING,
 		TOGGLE_MACRO_HIGHLIGHTING,
+		SET_LOG_LEVEL,
 	};
 
 	Action _action = Action::STOP;
@@ -36,6 +38,7 @@ public:
 	StringVariable _settingsPath;
 	OBSWeakSource _scene;
 	bool _confirmShutdown = true;
+	LogLevel _logLevel = LogLevel::DEFAULT;
 
 private:
 	static bool _registered;
@@ -67,6 +70,7 @@ private slots:
 	void ConfirmShutdownChanged(int);
 
 private:
+	void PopulateValues();
 	void SetWidgetVisibility();
 
 	QComboBox *_actions;
