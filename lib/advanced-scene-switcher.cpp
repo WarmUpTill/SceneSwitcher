@@ -195,7 +195,8 @@ bool AdvSceneSwitcher::eventFilter(QObject *obj, QEvent *event)
 
 bool AdvSceneSwitcher::focusNextPrevChild(bool next)
 {
-	SetFocusOrderFromLayout(ui->macroEdit);
+	SetFocusOrderFromLayout(ui->generalTab);
+	SetFocusOrderFromLayout(ui->macroTab);
 	return QDialog::focusNextPrevChild(next);
 }
 

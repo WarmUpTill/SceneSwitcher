@@ -43,6 +43,7 @@ MacroTreeItem::MacroTreeItem(MacroTree *tree, std::shared_ptr<Macro> macroItem,
 	_running->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Maximum);
 	_running->setChecked(!_macro->Paused());
 	_running->setStyleSheet("QWidget { background: none; }");
+	_running->setFocusPolicy(Qt::ClickFocus);
 	_running->setToolTip(obs_module_text(
 		"AdvSceneSwitcher.macroTab.tooltip.macroPauseCheckbox"));
 
@@ -62,6 +63,7 @@ MacroTreeItem::MacroTreeItem(MacroTree *tree, std::shared_ptr<Macro> macroItem,
 				       QSizePolicy::Maximum);
 		_expand->setMaximumSize(10, 16);
 		_expand->setMinimumSize(10, 0);
+		_expand->setFocusPolicy(Qt::ClickFocus);
 		_expand->setProperty("class", "checkbox-icon indicator-expand");
 #ifdef __APPLE__
 		_expand->setAttribute(Qt::WA_LayoutUsesWidgetRect);

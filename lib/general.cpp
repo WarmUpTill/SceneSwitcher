@@ -1162,12 +1162,6 @@ void AdvSceneSwitcher::SetupGeneralTab()
 	statusControl->hide();
 	setupGeneralTabInactiveWarning(ui->tabWidget);
 
-	// Adjust tab order
-	setTabOrder(ui->checkInterval, statusControl->Button());
-	setTabOrder(statusControl->Button(), ui->startupBehavior);
-	setTabOrder(ui->importSettings, ui->cooldownTime);
-	setTabOrder(ui->cooldownTime, ui->noMatchDontSwitch);
-
 	SetupShowAllTabsCheckBox(ui->alwaysShowFeatureTabs, ui->tabWidget);
 
 	MinimizeSizeOfColumn(ui->statusLayout, 0);
