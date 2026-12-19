@@ -707,6 +707,7 @@ void MacroEdit::SetElseActionsStateToHidden() const
 	ui->toggleElseActions->setToolTip(obs_module_text(
 		"AdvSceneSwitcher.macroTab.toggleElseActions.show.tooltip"));
 	ui->toggleElseActions->setChecked(false);
+	ui->macroElseActions->setEnabled(false);
 }
 
 void MacroEdit::SetElseActionsStateToVisible() const
@@ -714,6 +715,7 @@ void MacroEdit::SetElseActionsStateToVisible() const
 	ui->toggleElseActions->setToolTip(obs_module_text(
 		"AdvSceneSwitcher.macroTab.toggleElseActions.hide.tooltip"));
 	ui->toggleElseActions->setChecked(true);
+	ui->macroElseActions->setEnabled(true);
 }
 
 static void fade(QWidget *widget, bool fadeOut)

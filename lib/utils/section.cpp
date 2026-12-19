@@ -44,6 +44,9 @@ Section::Section(const int animationDuration, QWidget *parent)
 
 void Section::Collapse(bool collapse)
 {
+	if (!collapse) {
+		_contentArea->show();
+	}
 	if (_contentHeight != _content->sizeHint().height()) {
 		_contentHeight = _content->sizeHint().height();
 	}
@@ -104,6 +107,7 @@ void Section::SetContent(QWidget *w, bool collapsed)
 	} else {
 		_contentArea->setMaximumHeight(QWIDGETSIZE_MAX);
 	}
+	_contentArea->setVisible(!collapsed);
 	const QSignalBlocker b(_toggleButton);
 	_toggleButton->setChecked(collapsed);
 	_toggleButton->setArrowType(collapsed ? Qt::ArrowType::RightArrow
@@ -172,6 +176,7 @@ void Section::CleanUpPreviousContent()
 void Section::AnimationFinish()
 {
 	_transitioning = false;
+	_contentArea->setVisible(!_collapsed);
 
 	// Allow resizing if we are not currently transitioning or collapsed
 	if (!_collapsed) {
