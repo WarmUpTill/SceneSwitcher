@@ -5,6 +5,7 @@
 #include "selection-helpers.hpp"
 
 #include <algorithm>
+#include <QScopedValueRollback>
 
 namespace advss {
 
@@ -686,18 +687,24 @@ void MacroConditionAudioEdit::SyncSliderAndValueSelection(bool sliderMoved)
 		auto dBScaleValue = sliderPosition - 100.0;
 
 		if (_entryData->_useDb) {
-			_volumeDB->SetFixedValue(dBScaleValue);
+			if (!_updatingSlider) {
+				_volumeDB->SetFixedValue(dBScaleValue);
+			}
 			const QSignalBlocker blocker(this);
 			_volumePercent->SetFixedValue(
 				DecibelToPercent(dBScaleValue) * 100);
 		} else {
-			_volumePercent->SetFixedValue(
-				DecibelToPercent(dBScaleValue) * 100);
+			if (!_updatingSlider) {
+				_volumePercent->SetFixedValue(
+					DecibelToPercent(dBScaleValue) * 100);
+			}
 			const QSignalBlocker blocker(this);
 			_volumeDB->SetFixedValue(dBScaleValue);
 		}
 	} else {
 		const QSignalBlocker blocker(this);
+		const QScopedValueRollback<bool> updating(_updatingSlider,
+							  true);
 		double dBValue =
 			_entryData->_useDb
 				? _entryData->_volumeDB.GetFixedValue()
