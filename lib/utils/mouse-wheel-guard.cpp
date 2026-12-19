@@ -37,7 +37,9 @@ void PreventMouseWheelAdjustWithoutFocus(QWidget *w)
 		    "advss::KeyValueListContainerWidget") {
 		return;
 	}
-	w->setFocusPolicy(Qt::StrongFocus);
+	if (w->focusPolicy() != Qt::NoFocus) {
+		w->setFocusPolicy(Qt::StrongFocus);
+	}
 	w->installEventFilter(new MouseWheelWidgetAdjustmentGuard(w));
 }
 
