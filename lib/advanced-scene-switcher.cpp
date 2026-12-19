@@ -1,6 +1,7 @@
 #include "advanced-scene-switcher.hpp"
 #include "backup.hpp"
 #include "crash-handler.hpp"
+#include "focus-order.hpp"
 #include "log-helper.hpp"
 #include "macro-helpers.hpp"
 #include "obs-module-helper.hpp"
@@ -190,6 +191,12 @@ bool AdvSceneSwitcher::eventFilter(QObject *obj, QEvent *event)
 	}
 
 	return QDialog::eventFilter(obj, event);
+}
+
+bool AdvSceneSwitcher::focusNextPrevChild(bool next)
+{
+	SetFocusOrderFromLayout(ui->macroEdit);
+	return QDialog::focusNextPrevChild(next);
 }
 
 /******************************************************************************

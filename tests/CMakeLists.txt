@@ -69,6 +69,12 @@ target_sources(
           ${ADVSS_SOURCE_DIR}/lib/utils/duration-modifier.cpp
           ${ADVSS_SOURCE_DIR}/lib/utils/duration.cpp)
 
+# --- focus-order --- #
+
+target_sources(
+  ${PROJECT_NAME} PRIVATE test-focus-order.cpp
+                          ${ADVSS_SOURCE_DIR}/lib/utils/focus-order.cpp)
+
 # --- json --- #
 
 if(TARGET jsoncons)
