@@ -120,13 +120,6 @@ bool AdvSceneSwitcher::AddNewMacro(std::shared_ptr<Macro> &res,
 
 void AdvSceneSwitcher::on_macroAdd_clicked()
 {
-	// Hotkey to add new macro will also use this function.
-	// Since we don't want the hotkey to have an effect if the macro tab is
-	// not focused we need to check this here.
-	if (!MacroTabIsInFocus()) {
-		return;
-	}
-
 	std::string name;
 	std::shared_ptr<Macro> newMacro;
 	if (!AddNewMacro(newMacro, name)) {
@@ -692,9 +685,10 @@ void AdvSceneSwitcher::ShowMacroContextMenu(const QPoint &pos)
 	QPoint globalPos = ui->macros->mapToGlobal(pos);
 	QMenu menu;
 
-	menu.addAction(
+	auto add = menu.addAction(
 		obs_module_text("AdvSceneSwitcher.macroTab.contextMenuAdd"),
 		this, &AdvSceneSwitcher::on_macroAdd_clicked);
+	add->setShortcut(QKeySequence("Ctrl+N"));
 
 	auto copy = menu.addAction(
 		obs_module_text("AdvSceneSwitcher.macroTab.copy"), this,
