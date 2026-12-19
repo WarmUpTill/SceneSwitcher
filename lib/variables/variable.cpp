@@ -9,6 +9,9 @@
 
 #include <QGridLayout>
 
+#include <climits>
+#include <cmath>
+
 namespace advss {
 
 static std::deque<std::shared_ptr<Item>> variables;
@@ -135,7 +138,22 @@ std::optional<double> Variable::DoubleValue() const
 
 std::optional<int> Variable::IntValue() const
 {
-	return GetInt(Value());
+	const auto value = Value();
+	const auto intValue = GetInt(value);
+	if (intValue.has_value()) {
+		return intValue;
+	}
+
+	const auto doubleValue = GetDouble(value);
+	if (!doubleValue.has_value()) {
+		return {};
+	}
+
+	const double rounded = std::round(*doubleValue);
+	if (rounded > INT_MIN && rounded < INT_MAX) {
+		return static_cast<int>(rounded);
+	}
+	return {};
 }
 
 void Variable::SetValue(const std::string &value)

@@ -61,8 +61,8 @@ void SliderSpinBox::SetDoubleValue(const NumberVariable<double> &value)
 void SliderSpinBox::SpinBoxValueChanged(const NumberVariable<double> &value)
 {
 	if (value.IsFixedType()) {
-		int sliderPos = value * _scale;
-		_slider->setValue(sliderPos);
+		const QSignalBlocker b(_slider);
+		_slider->setValue(qRound(value * _scale));
 	}
 	SetVisibility(value);
 	emit DoubleValueChanged(value);
