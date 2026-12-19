@@ -5,6 +5,7 @@
 #include "source-helpers.hpp"
 #include "ui-helpers.hpp"
 
+#include <algorithm>
 #include <condition_variable>
 #include <obs-frontend-api.h>
 #include <QMainWindow>
@@ -128,6 +129,24 @@ static void askTerminateOBS(void *)
 	lock.unlock();
 }
 
+static void setLogLevel(LogLevel level)
+{
+	SetLogLevel(level);
+
+	QueueUITask([]() {
+		auto window = GetSettingsWindow();
+		if (!window) {
+			return;
+		}
+		auto selection = window->findChild<QComboBox *>("logLevel");
+		if (!selection) {
+			return;
+		}
+		selection->setCurrentIndex(
+			selection->findData(static_cast<int>(GetLogLevel())));
+	});
+}
+
 bool MacroActionPluginState::PerformAction()
 {
 	switch (_action) {
@@ -161,6 +180,9 @@ bool MacroActionPluginState::PerformAction()
 	case Action::TOGGLE_MACRO_HIGHLIGHTING:
 		SetMacroHighlightingEnabled(!IsMacroHighlightingEnabled());
 		break;
+	case Action::SET_LOG_LEVEL:
+		setLogLevel(_logLevel);
+		break;
 	default:
 		break;
 	}
@@ -192,6 +214,10 @@ void MacroActionPluginState::LogAction() const
 	case Action::TOGGLE_MACRO_HIGHLIGHTING:
 		ablog(LOG_INFO, "toggle macro highlighting");
 		break;
+	case Action::SET_LOG_LEVEL:
+		ablog(LOG_INFO, "set log level to %d",
+		      static_cast<int>(_logLevel));
+		break;
 	default:
 		blog(LOG_WARNING, "ignored unknown pluginState action %d",
 		     static_cast<int>(_action));
@@ -207,6 +233,7 @@ bool MacroActionPluginState::Save(obs_data_t *obj) const
 	obs_data_set_string(obj, "scene", GetWeakSourceName(_scene).c_str());
 	_settingsPath.Save(obj, "settingsPath");
 	obs_data_set_bool(obj, "confirmShutdown", _confirmShutdown);
+	obs_data_set_int(obj, "logLevel", static_cast<int>(_logLevel));
 	return true;
 }
 
@@ -215,13 +242,15 @@ bool MacroActionPluginState::Load(obs_data_t *obj)
 	MacroAction::Load(obj);
 	_action = static_cast<MacroActionPluginState::Action>(
 		obs_data_get_int(obj, "action"));
-	_value = obs_data_get_int(obj, "value");
+	// Settings saved by older versions can contain -1 (no selection)
+	_value = std::max(0, static_cast<int>(obs_data_get_int(obj, "value")));
 	const char *sceneName = obs_data_get_string(obj, "scene");
 	_scene = GetWeakSourceByName(sceneName);
 	_settingsPath.Load(obj, "settingsPath");
 	if (obs_data_has_user_value(obj, "confirmShutdown")) {
 		_confirmShutdown = obs_data_get_bool(obj, "confirmShutdown");
 	}
+	_logLevel = static_cast<LogLevel>(obs_data_get_int(obj, "logLevel"));
 	return true;
 }
 
@@ -257,6 +286,8 @@ static inline void populateActionSelection(QComboBox *list)
 		 "AdvSceneSwitcher.action.pluginState.type.disableMacroHighlighting"},
 		{MacroActionPluginState::Action::TOGGLE_MACRO_HIGHLIGHTING,
 		 "AdvSceneSwitcher.action.pluginState.type.toggleMacroHighlighting"},
+		{MacroActionPluginState::Action::SET_LOG_LEVEL,
+		 "AdvSceneSwitcher.action.pluginState.type.setLogLevel"},
 	};
 
 	for (const auto &[_, name] : actionTypes) {
@@ -287,6 +318,7 @@ MacroActionPluginStateEdit::MacroActionPluginStateEdit(
 		  "AdvSceneSwitcher.action.pluginState.confirmShutdown")))
 {
 	populateActionSelection(_actions);
+	_values->setSizeAdjustPolicy(QComboBox::AdjustToContents);
 	PopulateSceneSelection(_scenes);
 
 	QWidget::connect(_actions, SIGNAL(currentIndexChanged(int)), this,
@@ -325,30 +357,48 @@ void MacroActionPluginStateEdit::UpdateEntryData()
 		return;
 	}
 	_actions->setCurrentIndex(static_cast<int>(_entryData->_action));
-	populateValueSelection(_values, _entryData->_action);
-	_values->setCurrentIndex(_entryData->_value);
+	PopulateValues();
 	_scenes->setCurrentText(GetWeakSourceName(_entryData->_scene).c_str());
 	_settings->SetPath(_entryData->_settingsPath);
 	_confirmShutdown->setChecked(_entryData->_confirmShutdown);
 	SetWidgetVisibility();
 }
 
-void MacroActionPluginStateEdit::ActionChanged(int value)
+void MacroActionPluginStateEdit::PopulateValues()
 {
-	{
-		GUARD_LOADING_AND_LOCK();
-		_entryData->_action =
-			static_cast<MacroActionPluginState::Action>(value);
-		SetWidgetVisibility();
+	const QSignalBlocker blocker(_values);
+	_values->clear();
+
+	if (_entryData->_action ==
+	    MacroActionPluginState::Action::SET_LOG_LEVEL) {
+		PopulateLogLevelSelection(_values);
+		_values->setCurrentIndex(_values->findData(
+			static_cast<int>(_entryData->_logLevel)));
+		return;
 	}
 
-	_values->clear();
 	populateValueSelection(_values, _entryData->_action);
+	_values->setCurrentIndex(_entryData->_value);
+}
+
+void MacroActionPluginStateEdit::ActionChanged(int value)
+{
+	GUARD_LOADING_AND_LOCK();
+	_entryData->_action =
+		static_cast<MacroActionPluginState::Action>(value);
+	PopulateValues();
+	SetWidgetVisibility();
 }
 
 void MacroActionPluginStateEdit::ValueChanged(int value)
 {
 	GUARD_LOADING_AND_LOCK();
+	if (_entryData->_action ==
+	    MacroActionPluginState::Action::SET_LOG_LEVEL) {
+		_entryData->_logLevel =
+			static_cast<LogLevel>(_values->itemData(value).toInt());
+		return;
+	}
 	_entryData->_value = value;
 	SetWidgetVisibility();
 }
@@ -399,6 +449,9 @@ void MacroActionPluginStateEdit::SetWidgetVisibility()
 		break;
 	case MacroActionPluginState::Action::TERMINATE:
 		_confirmShutdown->show();
+		break;
+	case MacroActionPluginState::Action::SET_LOG_LEVEL:
+		_values->show();
 		break;
 	default:
 		break;

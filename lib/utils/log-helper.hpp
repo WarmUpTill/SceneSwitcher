@@ -53,10 +53,10 @@ EXPORT bool LoggingEnabled();
 
 enum class LogLevel { DISABLE = -1, DEFAULT, LOG_MACRO, LOG_ACTION, VERBOSE };
 
-void SetLogLevel(LogLevel);
-LogLevel GetLogLevel();
+EXPORT void SetLogLevel(LogLevel);
+EXPORT LogLevel GetLogLevel();
 void SaveLogLevel(void *data);
 void LoadLogLevel(void *data);
-void PopulateLogLevelSelection(void *);
+EXPORT void PopulateLogLevelSelection(void *);
 
 } // namespace advss
