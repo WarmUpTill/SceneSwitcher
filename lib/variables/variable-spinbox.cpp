@@ -112,16 +112,21 @@ void GenericVariableSpinbox::setSpecialValueText(const QString &text)
 void GenericVariableSpinbox::SetFixedValue(int value)
 {
 	_numberInt._value = value;
-	const QSignalBlocker b(_fixedValueInt);
-	_fixedValueInt->setValue(value);
+	if (_fixedValueInt->value() != value) {
+		const QSignalBlocker b(_fixedValueInt);
+		_fixedValueInt->setValue(value);
+	}
 	EmitSignals();
 }
 
 void GenericVariableSpinbox::SetFixedValue(double value)
 {
 	_numberDouble._value = value;
-	const QSignalBlocker b(_fixedValueDouble);
-	_fixedValueDouble->setValue(value);
+	// Calling setValue() while typing would reformat the entered text
+	if (_fixedValueDouble->value() != value) {
+		const QSignalBlocker b(_fixedValueDouble);
+		_fixedValueDouble->setValue(value);
+	}
 	EmitSignals();
 }
 

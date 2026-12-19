@@ -11,7 +11,7 @@ SliderSpinBox::SliderSpinBox(double min, double max, const QString &label,
 	  _slider(new QSlider())
 {
 	_slider->setOrientation(Qt::Horizontal);
-	_slider->setRange(min * _scale, max * _scale);
+	_slider->setRange(qRound(min * _scale), qRound(max * _scale));
 	_spinBox->setMinimum(min);
 	_spinBox->setMaximum(max);
 	_spinBox->setDecimals(5);
@@ -53,7 +53,7 @@ void SliderSpinBox::SetDoubleValue(const NumberVariable<double> &value)
 {
 	const QSignalBlocker b1(_slider);
 	const QSignalBlocker b2(_spinBox);
-	_slider->setValue(value * _scale);
+	_slider->setValue(qRound(value * _scale));
 	_spinBox->SetValue(value);
 	SetVisibility(value);
 }
@@ -61,8 +61,8 @@ void SliderSpinBox::SetDoubleValue(const NumberVariable<double> &value)
 void SliderSpinBox::SpinBoxValueChanged(const NumberVariable<double> &value)
 {
 	if (value.IsFixedType()) {
-		int sliderPos = value * _scale;
-		_slider->setValue(sliderPos);
+		const QSignalBlocker b(_slider);
+		_slider->setValue(qRound(value * _scale));
 	}
 	SetVisibility(value);
 	emit DoubleValueChanged(value);
