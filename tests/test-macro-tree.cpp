@@ -988,6 +988,16 @@ TEST_CASE("Macro tree running state after collapsed group", "[macro-tree]")
 	REQUIRE(f.RunningCheckBox("G1")->checkState() == Qt::PartiallyChecked);
 }
 
+TEST_CASE("Macro tree rows are not tab stops", "[macro-tree]")
+{
+	TreeFixture f("A, G1[B, C]");
+	const auto checkBoxes = f.Viewport()->findChildren<QCheckBox *>();
+	REQUIRE(checkBoxes.size() == 5);
+	for (const auto checkBox : checkBoxes) {
+		REQUIRE_FALSE(checkBox->focusPolicy() & Qt::TabFocus);
+	}
+}
+
 TEST_CASE("Macro tree rename", "[macro-tree]")
 {
 	TreeFixture f("A, G1{B}, C");

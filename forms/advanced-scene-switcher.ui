@@ -4117,39 +4117,6 @@
  </customwidgets>
  <tabstops>
   <tabstop>tabWidget</tabstop>
-  <tabstop>scrollArea</tabstop>
-  <tabstop>checkInterval</tabstop>
-  <tabstop>startupBehavior</tabstop>
-  <tabstop>autoStartEvent</tabstop>
-  <tabstop>autoStartSceneEnable</tabstop>
-  <tabstop>autoStartScene</tabstop>
-  <tabstop>autoStartSceneName</tabstop>
-  <tabstop>autoStartSceneNameRegex</tabstop>
-  <tabstop>logLevel</tabstop>
-  <tabstop>warnPluginLoadFailure</tabstop>
-  <tabstop>exportSettings</tabstop>
-  <tabstop>importSettings</tabstop>
-  <tabstop>noMatchDontSwitch</tabstop>
-  <tabstop>noMatchRandomSwitch</tabstop>
-  <tabstop>noMatchSwitch</tabstop>
-  <tabstop>noMatchSwitchScene</tabstop>
-  <tabstop>adjustActiveTransitionType</tabstop>
-  <tabstop>transitionOverridecheckBox</tabstop>
-  <tabstop>priorityList</tabstop>
-  <tabstop>priorityUp</tabstop>
-  <tabstop>priorityDown</tabstop>
-  <tabstop>threadPriority</tabstop>
-  <tabstop>macros</tabstop>
-  <tabstop>macroAdd</tabstop>
-  <tabstop>macroRemove</tabstop>
-  <tabstop>macroUp</tabstop>
-  <tabstop>macroDown</tabstop>
-  <tabstop>macroName</tabstop>
-  <tabstop>runMacro</tabstop>
-  <tabstop>runMacroInParallel</tabstop>
-  <tabstop>actionTriggerMode</tabstop>
-  <tabstop>macroSettings</tabstop>
-  <tabstop>macroEdit</tabstop>
   <tabstop>sceneGroups</tabstop>
   <tabstop>sceneGroupAdd</tabstop>
   <tabstop>sceneGroupRemove</tabstop>
