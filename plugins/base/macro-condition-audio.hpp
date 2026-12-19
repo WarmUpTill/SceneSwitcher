@@ -139,6 +139,8 @@ private:
 
 	std::shared_ptr<MacroConditionAudio> _entryData;
 	bool _loading = true;
+	// Set while the slider follows the volume value entered by the user
+	bool _updatingSlider = false;
 };
 
 } // namespace advss
