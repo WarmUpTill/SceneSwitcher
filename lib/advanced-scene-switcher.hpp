@@ -38,6 +38,7 @@ public:
 
 protected:
 	bool eventFilter(QObject *obj, QEvent *event) override;
+	bool focusNextPrevChild(bool next) override;
 
 	/* --- Begin of general tab section --- */
 public:

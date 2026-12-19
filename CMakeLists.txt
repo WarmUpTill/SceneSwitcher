@@ -247,6 +247,8 @@ target_sources(
           lib/utils/first-run-wizard-sequence.hpp
           lib/utils/first-run-wizard-window.cpp
           lib/utils/first-run-wizard-window.hpp
+          lib/utils/focus-order.cpp
+          lib/utils/focus-order.hpp
           lib/utils/help-icon.hpp
           lib/utils/help-icon.cpp
           lib/utils/item-selection-helpers.cpp
