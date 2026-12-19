@@ -219,6 +219,14 @@ target_sources(
           ${ADVSS_SOURCE_DIR}/lib/macro/macro-tree.hpp
           ${ADVSS_SOURCE_DIR}/lib/variables/variable-usage.cpp)
 
+# --- macro-segment-list --- #
+
+target_sources(
+  ${PROJECT_NAME}
+  PRIVATE test-macro-segment-list.cpp
+          ${ADVSS_SOURCE_DIR}/lib/macro/macro-segment-list.cpp
+          ${ADVSS_SOURCE_DIR}/lib/macro/macro-segment-list.hpp)
+
 # --- macro-condition-file --- #
 
 target_include_directories(${PROJECT_NAME}

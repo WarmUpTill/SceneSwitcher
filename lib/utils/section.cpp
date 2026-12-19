@@ -44,6 +44,17 @@ Section::Section(const int animationDuration, QWidget *parent)
 
 void Section::Collapse(bool collapse)
 {
+	if (!_content) {
+		const QSignalBlocker b(_toggleButton);
+		_toggleButton->setChecked(collapse);
+		_toggleButton->setArrowType(collapse
+						    ? Qt::ArrowType::RightArrow
+						    : Qt::ArrowType::DownArrow);
+		_collapsed = collapse;
+		emit Collapsed(collapse);
+		return;
+	}
+
 	if (!collapse) {
 		_contentArea->show();
 	}
@@ -122,7 +133,7 @@ void Section::AddHeaderWidget(QWidget *w)
 
 void Section::SetCollapsed(bool collapsed)
 {
-	if (_collapsed == collapsed) {
+	if (_content && _collapsed == collapsed) {
 		return;
 	}
 	Collapse(collapsed);

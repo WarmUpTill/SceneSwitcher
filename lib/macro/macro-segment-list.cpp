@@ -53,6 +53,11 @@ MacroSegmentList::MacroSegmentList(QWidget *parent)
 
 	connect(verticalScrollBar(), &QScrollBar::valueChanged, this,
 		[this]() { SetupVisibleMacroSegmentWidgets(); });
+	// The segments are only moved after the scroll bar range was updated
+	connect(
+		verticalScrollBar(), &QScrollBar::rangeChanged, this,
+		[this]() { SetupVisibleMacroSegmentWidgets(); },
+		Qt::QueuedConnection);
 }
 
 static void clearWidgetVector(const std::vector<QWidget *> &widgets)
