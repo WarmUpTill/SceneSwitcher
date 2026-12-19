@@ -13,9 +13,6 @@
 #include <QFileDialog>
 #include <QMainWindow>
 #include <QTextStream>
-#include <QTimer>
-
-#include <thread>
 
 namespace advss {
 
@@ -58,13 +55,13 @@ void AskForBackup(obs_data_t *settings)
 	auto json = obs_data_get_json(settings);
 	static QString jsonQString = json ? json : "";
 
-	static const auto askForBackupWrapper = [](void *) {
-		showBackupDialogs(jsonQString);
-	};
-
+	// obs_queue_task() would not defer this, as it is called on the UI thread
 	AddFinishedLoadingStep([]() {
-		obs_queue_task(OBS_TASK_UI, askForBackupWrapper, nullptr,
-			       false);
+		QMetaObject::invokeMethod(
+			static_cast<QMainWindow *>(
+				obs_frontend_get_main_window()),
+			[]() { showBackupDialogs(jsonQString); },
+			Qt::QueuedConnection);
 	});
 }
 

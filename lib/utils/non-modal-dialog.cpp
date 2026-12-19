@@ -7,6 +7,7 @@
 #include <QLabel>
 #include <QLayout>
 #include <QMainWindow>
+#include <QPointer>
 
 namespace advss {
 
@@ -116,8 +117,15 @@ NonModalMessageDialog::NonModalMessageDialog(const QString &message, Type type,
 
 QMessageBox::StandardButton NonModalMessageDialog::ShowMessage()
 {
+	QPointer<NonModalMessageDialog> dialog(this);
 	show();
 	exec();
+
+	// The dialog is destroyed if OBS is closed while it is open
+	if (!dialog) {
+		return QMessageBox::No;
+	}
+
 	this->deleteLater();
 	return _answer;
 }

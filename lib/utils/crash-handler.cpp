@@ -13,6 +13,7 @@
 #include <QFile>
 #include <QLabel>
 #include <QMainWindow>
+#include <QPointer>
 #include <QVBoxLayout>
 
 namespace advss {
@@ -131,7 +132,7 @@ static void askForStartupSkip()
 {
 	auto mainWindow =
 		static_cast<QMainWindow *>(obs_frontend_get_main_window());
-	auto dialog = new QDialog(mainWindow);
+	QPointer<QDialog> dialog = new QDialog(mainWindow);
 	dialog->setWindowTitle(obs_module_text("AdvSceneSwitcher.windowTitle"));
 	dialog->setWindowFlags(dialog->windowFlags() &
 			       ~Qt::WindowContextHelpButtonHint);
@@ -159,6 +160,12 @@ static void askForStartupSkip()
 	dialog->setLayout(layout);
 
 	bool skipStart = dialog->exec() == QDialog::Accepted;
+
+	// The dialog is destroyed if OBS is closed while it is open
+	if (!dialog || OBSIsShuttingDown()) {
+		return;
+	}
+
 	suppressCrashDialog = checkbox->isChecked();
 	dialog->deleteLater();
 
@@ -182,12 +189,13 @@ bool ShouldSkipPluginStartOnUncleanShutdown()
 	// or crashing.
 	// Therefore, we ask the user whether they want to start the plugin
 	// asynchronously.
-	static const auto showDialogWrapper = [](void *) {
-		askForStartupSkip();
-	};
 
+	// obs_queue_task() would not defer this, as it is called on the UI thread
 	AddFinishedLoadingStep([]() {
-		obs_queue_task(OBS_TASK_UI, showDialogWrapper, nullptr, false);
+		QMetaObject::invokeMethod(
+			static_cast<QMainWindow *>(
+				obs_frontend_get_main_window()),
+			[]() { askForStartupSkip(); }, Qt::QueuedConnection);
 	});
 
 	return true;
