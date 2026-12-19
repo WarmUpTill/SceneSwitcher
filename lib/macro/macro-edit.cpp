@@ -385,7 +385,6 @@ void MacroEdit::ClearSegmentWidgetCacheFor(Macro *macro) const
 void MacroEdit::SetControlsDisabled(bool disable) const
 {
 	ui->macroActions->setDisabled(disable);
-	ui->macroElseActions->setDisabled(disable);
 	ui->macroConditions->setDisabled(disable);
 	ui->macroActionConditionSplitter->setDisabled(disable);
 }
