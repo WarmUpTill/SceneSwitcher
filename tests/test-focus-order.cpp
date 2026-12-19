@@ -4,9 +4,11 @@
 #include <focus-order.hpp>
 #include <layout-helpers.hpp>
 #include <mouse-wheel-guard.hpp>
+#include <section.hpp>
 
 #include <QApplication>
 #include <QComboBox>
+#include <QEventLoop>
 #include <QGridLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -177,4 +179,34 @@ TEST_CASE("Mouse wheel guard does not add tab stops", "[focus-order]")
 	}
 
 	REQUIRE(window.Order() == "before spinBox after");
+}
+
+TEST_CASE("Collapsed sections are skipped", "[focus-order]")
+{
+	TestWindow window;
+	auto layout = new QVBoxLayout(window.content);
+	auto section = new Section(10);
+	section->findChild<QToolButton *>()->setObjectName("toggle");
+	auto content = new QWidget;
+	auto contentLayout = new QVBoxLayout(content);
+	contentLayout->addWidget(create<QLineEdit>("content"));
+	section->SetContent(content, true);
+	layout->addWidget(section);
+
+	auto setCollapsed = [section](bool collapsed) {
+		QEventLoop loop;
+		QObject::connect(section, &Section::AnimationFinished, &loop,
+				 &QEventLoop::quit);
+		section->SetCollapsed(collapsed);
+		loop.exec();
+	};
+
+	REQUIRE(window.Order() == "before toggle after");
+
+	setCollapsed(false);
+	REQUIRE(window.Order() == "before toggle content after");
+	REQUIRE(content->height() >= content->sizeHint().height());
+
+	setCollapsed(true);
+	REQUIRE(window.Order() == "before toggle after");
 }
