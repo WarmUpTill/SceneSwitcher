@@ -4,12 +4,17 @@
 
 #include <obs.hpp>
 
+#include <QCollator>
 #include <QGridLayout>
 #include <QHeaderView>
 #include <QScopedValueRollback>
 #include <QShortcut>
+#include <QSignalBlocker>
+#include <QTimer>
 
+#include <cmath>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -69,6 +74,74 @@ static std::vector<double> &getColumnWidths(const QString &tableName,
 	return widths;
 }
 
+static constexpr int sortValueRole = Qt::UserRole;
+
+static std::optional<double> getNumericValue(const QTableWidgetItem &item)
+{
+	const auto sortValue = item.data(sortValueRole);
+	if (sortValue.isValid()) {
+		return sortValue.toDouble();
+	}
+
+	bool isNumber = false;
+	const double value = item.text().toDouble(&isNumber);
+	if (!isNumber || std::isnan(value)) {
+		return {};
+	}
+	return value;
+}
+
+static int compareNaturally(const QString &text, const QString &other)
+{
+	static const QCollator collator = []() {
+		QCollator collator;
+		collator.setNumericMode(true);
+		collator.setCaseSensitivity(Qt::CaseInsensitive);
+		return collator;
+	}();
+	return collator.compare(text, other);
+}
+
+namespace {
+class SortableItem : public QTableWidgetItem {
+public:
+	using QTableWidgetItem::QTableWidgetItem;
+
+	bool operator<(const QTableWidgetItem &other) const override
+	{
+		const auto value = getNumericValue(*this);
+		const auto otherValue = getNumericValue(other);
+		if (value && otherValue) {
+			return *value < *otherValue;
+		}
+		if (value || otherValue) {
+			return value.has_value();
+		}
+		return compareNaturally(text(), other.text()) < 0;
+	}
+};
+} // namespace
+
+static void sortTable(QTableWidget *table)
+{
+	const auto header = table->horizontalHeader();
+	table->sortByColumn(header->sortIndicatorSection(),
+			    header->sortIndicatorOrder());
+}
+
+static void setSortIndicatorStyle(QHeaderView *header)
+{
+	const QString style =
+		"QHeaderView::up-arrow, QHeaderView::down-arrow {"
+		" subcontrol-origin: padding;"
+		" subcontrol-position: center right;"
+		" right: 4px; width: 12px; height: 12px; }"
+		"QHeaderView::up-arrow { image: url(theme:%1/up.svg); }"
+		"QHeaderView::down-arrow { image: url(theme:%1/down.svg); }";
+	header->setStyleSheet(
+		style.arg(GetThemeTypeName() == "Light" ? "Light" : "Dark"));
+}
+
 ResourceTable::ResourceTable(QWidget *parent, const QString &help,
 			     const QString &addToolTip,
 			     const QString &removeToolTip,
@@ -78,7 +151,8 @@ ResourceTable::ResourceTable(QWidget *parent, const QString &help,
 	  _table(new QTableWidget()),
 	  _add(new QToolButton()),
 	  _remove(new QToolButton()),
-	  _help(new QLabel(help))
+	  _help(new QLabel(help)),
+	  _sortAfterUpdateTimer(new QTimer(this))
 {
 	_add->setProperty("themeID",
 			  QVariant(QString::fromUtf8("addIconSmall")));
@@ -103,6 +177,26 @@ ResourceTable::ResourceTable(QWidget *parent, const QString &help,
 			 [this](int column, int, int width) {
 				 StoreColumnWidth(column, width);
 			 });
+	_table->horizontalHeader()->setSortIndicator(0, Qt::AscendingOrder);
+	_table->horizontalHeader()->setSortIndicatorShown(true);
+	setSortIndicatorStyle(_table->horizontalHeader());
+	QWidget::connect(_table->horizontalHeader(),
+			 &QHeaderView::sortIndicatorChanged, this,
+			 [this]() { sortTable(_table); });
+
+	_sortAfterUpdateTimer->setSingleShot(true);
+	_sortAfterUpdateTimer->setInterval(0);
+	QWidget::connect(_sortAfterUpdateTimer, &QTimer::timeout, this,
+			 [this]() { sortTable(_table); });
+	QWidget::connect(
+		_table, &QTableWidget::itemChanged, this,
+		[this](QTableWidgetItem *item) {
+			if (item->column() ==
+			    _table->horizontalHeader()->sortIndicatorSection()) {
+				_sortAfterUpdateTimer->start();
+			}
+		});
+
 	_table->verticalHeader()->hide();
 	_table->setCornerButtonEnabled(false);
 	_table->setShowGrid(false);
@@ -192,15 +286,14 @@ void AddItemTableRow(QTableWidget *table, const QStringList &cellLabels)
 	int row = table->rowCount();
 	table->setRowCount(row + 1);
 
-	int col = 0;
-	for (const auto &cellLabel : cellLabels) {
-		auto *item = new QTableWidgetItem(cellLabel);
+	for (int col = 0; col < table->columnCount(); col++) {
+		const auto cellLabel = cellLabels.value(col);
+		auto *item = new SortableItem(cellLabel);
 		item->setToolTip(cellLabel);
 		table->setItem(row, col, item);
-		col++;
 	}
 
-	table->sortByColumn(0, Qt::AscendingOrder);
+	sortTable(table);
 }
 
 void UpdateItemTableRow(QTableWidget *table, int row,
@@ -215,6 +308,14 @@ void UpdateItemTableRow(QTableWidget *table, int row,
 	}
 }
 
+void SetItemTableSortValue(QTableWidget *table, int row, int column,
+			   double value)
+{
+	// Avoid filtering the table again for every changed sort value
+	const QSignalBlocker blocker(table);
+	table->item(row, column)->setData(sortValueRole, value);
+}
+
 void RenameItemTableRow(QTableWidget *table, const QString &oldName,
 			const QString &newName)
 {
@@ -226,7 +327,7 @@ void RenameItemTableRow(QTableWidget *table, const QString &oldName,
 
 		if (item->text() == oldName) {
 			item->setText(newName);
-			table->sortByColumn(0, Qt::AscendingOrder);
+			sortTable(table);
 			return;
 		}
 	}
@@ -242,7 +343,7 @@ void RemoveItemTableRow(QTableWidget *table, const QString &name)
 			return;
 		}
 	}
-	table->sortByColumn(0, Qt::AscendingOrder);
+	sortTable(table);
 }
 
 } // namespace advss

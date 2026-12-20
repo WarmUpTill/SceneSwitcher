@@ -7,6 +7,7 @@
 #include <QTableWidget>
 
 class QResizeEvent;
+class QTimer;
 
 namespace advss {
 
@@ -38,6 +39,7 @@ private:
 	QToolButton *_add;
 	QToolButton *_remove;
 	QLabel *_help;
+	QTimer *_sortAfterUpdateTimer;
 
 	QObject *_highlightConnection = nullptr;
 	bool _applyingColumnWidths = false;
@@ -46,6 +48,8 @@ private:
 EXPORT void AddItemTableRow(QTableWidget *table, const QStringList &cells);
 EXPORT void UpdateItemTableRow(QTableWidget *table, int row,
 			       const QStringList &cells);
+EXPORT void SetItemTableSortValue(QTableWidget *table, int row, int column,
+				  double value);
 EXPORT void RenameItemTableRow(QTableWidget *table, const QString &oldName,
 			       const QString &newName);
 EXPORT void RemoveItemTableRow(QTableWidget *table, const QString &name);

@@ -14,6 +14,8 @@
 #include <QLayout>
 #include <QTimer>
 
+#include <limits>
+
 namespace advss {
 
 static bool registerTab();
@@ -192,6 +194,15 @@ static QStringList getCellLabels(Variable *variable, bool addName = true)
 	return result;
 }
 
+static constexpr int lastUsedColumn = 3;
+static constexpr int lastChangedColumn = 4;
+
+static double getElapsedTimeSortValue(const std::optional<uint64_t> &seconds)
+{
+	return seconds ? static_cast<double>(*seconds)
+		       : std::numeric_limits<double>::infinity();
+}
+
 static void updateVariableStatus(QTableWidget *table)
 {
 	for (int row = 0; row < table->rowCount(); row++) {
@@ -208,6 +219,14 @@ static void updateVariableStatus(QTableWidget *table)
 
 		UpdateItemTableRow(table, row,
 				   getCellLabels(variable.get(), false));
+		SetItemTableSortValue(
+			table, row, lastUsedColumn,
+			getElapsedTimeSortValue(
+				variable->GetSecondsSinceLastUse()));
+		SetItemTableSortValue(
+			table, row, lastChangedColumn,
+			getElapsedTimeSortValue(
+				variable->GetSecondsSinceLastChange()));
 
 		// Special tooltip handling for the "last used" cell
 		const auto lastUsedItem = table->item(row, 4);
@@ -258,12 +277,10 @@ static void updateVariableUsage(QTableWidget *table)
 		}
 
 		auto item = table->item(row, usageColumn);
-		if (!item) {
-			item = new QTableWidgetItem();
-			table->setItem(row, usageColumn, item);
-		}
-
 		const auto it = usage.find(nameItem->text().toStdString());
+		SetItemTableSortValue(
+			table, row, usageColumn,
+			it == usage.end() ? 0 : it->second.macroNames.size());
 		if (it == usage.end()) {
 			item->setText(obs_module_text(
 				"AdvSceneSwitcher.variableTab.usage.text.none"));
@@ -442,6 +459,7 @@ VariableTable::VariableTable(Settings &settings, QWidget *parent)
 		auto v = std::static_pointer_cast<Variable>(variable);
 		AddItemTableRow(Table(), getCellLabels(v.get()));
 	}
+	updateVariableStatus(Table());
 
 	connect(Table(), &QTableWidget::itemChanged, this,
 		[this]() { Filter(); });
