@@ -179,14 +179,6 @@ void AdvSceneSwitcher::RemoveMacro(std::shared_ptr<Macro> &macro)
 	}
 
 	auto name = QString::fromStdString(macro->Name());
-	if (macro->IsGroup() && macro->GroupSize() > 0) {
-		QString deleteWarning = obs_module_text(
-			"AdvSceneSwitcher.macroTab.removeGroupPopup.text");
-		if (!DisplayMessage(deleteWarning.arg(name), true)) {
-			return;
-		}
-	}
-
 	if (macro->IsGroup()) {
 		RegisterGroupDeleteUndoRedo(macro.get());
 	} else {
@@ -205,6 +197,32 @@ void AdvSceneSwitcher::RemoveMacro(std::shared_ptr<Macro> &macro)
 	MacroSignalManager::Instance()->Remove(name);
 }
 
+static QString
+getRemoveWarning(const std::vector<std::shared_ptr<Macro>> &macros)
+{
+	const bool removesGroupContents =
+		std::any_of(macros.begin(), macros.end(),
+			    [](const std::shared_ptr<Macro> &macro) {
+				    return macro->IsGroup() &&
+					   macro->GroupSize() > 0;
+			    });
+
+	if (macros.size() == 1) {
+		const QString warning = obs_module_text(
+			removesGroupContents
+				? "AdvSceneSwitcher.macroTab.removeGroupPopup.text"
+				: "AdvSceneSwitcher.macroTab.removeSingleMacroPopup.text");
+		return warning.arg(
+			QString::fromStdString(macros.front()->Name()));
+	}
+
+	const QString warning = obs_module_text(
+		removesGroupContents
+			? "AdvSceneSwitcher.macroTab.removeMultipleMacrosAndGroupContentsPopup.text"
+			: "AdvSceneSwitcher.macroTab.removeMultipleMacrosPopup.text");
+	return warning.arg(macros.size());
+}
+
 void AdvSceneSwitcher::RemoveSelectedMacros()
 {
 	auto macros = GetOutermostMacros(GetSelectedMacros());
@@ -212,26 +230,7 @@ void AdvSceneSwitcher::RemoveSelectedMacros()
 		return;
 	}
 
-	int macroCount = macros.size();
-	if (macroCount == 1) {
-		QString deleteWarning = obs_module_text(
-			"AdvSceneSwitcher.macroTab.removeSingleMacroPopup.text");
-		auto &macro = macros.at(0);
-		deleteWarning = deleteWarning.arg(
-			QString::fromStdString(macro->Name()));
-
-		if ((!macro->IsGroup() || macro->GroupSize() == 0) &&
-		    !DisplayMessage(deleteWarning, true)) {
-			return;
-		}
-
-		RemoveMacro(macro);
-		return;
-	}
-
-	QString deleteWarning = obs_module_text(
-		"AdvSceneSwitcher.macroTab.removeMultipleMacrosPopup.text");
-	if (!DisplayMessage(deleteWarning.arg(macroCount), true)) {
+	if (!DisplayMessage(getRemoveWarning(macros), true)) {
 		return;
 	}
 
