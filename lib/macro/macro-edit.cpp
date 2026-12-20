@@ -29,11 +29,13 @@
 namespace advss {
 
 static void addSegmentListShortcut(MacroSegmentList *list, const char *key,
-				   const std::function<void()> &callback)
+				   const std::function<void()> &callback,
+				   bool autoRepeat = true)
 {
 	auto shortcut = new QShortcut(QKeySequence(key), list);
 	// Macro edits can be nested, so only the focused list may react
 	shortcut->setContext(Qt::WidgetShortcut);
+	shortcut->setAutoRepeat(autoRepeat);
 	QObject::connect(shortcut, &QShortcut::activated, list, callback);
 }
 
@@ -207,15 +209,16 @@ MacroEdit::MacroEdit(QWidget *parent, QStringList helpMsg)
 	timer->start(1500);
 
 	SetupSegmentCopyPasteShortcutHandlers(this);
-	addSegmentListShortcut(ui->conditionsList, "Del", [this]() {
-		RemoveMacroCondition(currentConditionIdx);
-	});
-	addSegmentListShortcut(ui->actionsList, "Del", [this]() {
-		RemoveMacroAction(currentActionIdx);
-	});
-	addSegmentListShortcut(ui->elseActionsList, "Del", [this]() {
-		RemoveMacroElseAction(currentElseActionIdx);
-	});
+	addSegmentListShortcut(
+		ui->conditionsList, "Del",
+		[this]() { RemoveMacroCondition(currentConditionIdx); }, false);
+	addSegmentListShortcut(
+		ui->actionsList, "Del",
+		[this]() { RemoveMacroAction(currentActionIdx); }, false);
+	addSegmentListShortcut(
+		ui->elseActionsList, "Del",
+		[this]() { RemoveMacroElseAction(currentElseActionIdx); },
+		false);
 	addSegmentListShortcut(ui->conditionsList, "Alt+Up",
 			       [this]() { on_conditionUp_clicked(); });
 	addSegmentListShortcut(ui->conditionsList, "Alt+Down",
@@ -1431,7 +1434,8 @@ void MacroEdit::RemoveMacroAction(int idx)
 	if (parentMacro) {
 		RegisterMacroModifyUndoRedo(parentMacro, parentBeforeData);
 	}
-	MacroActionSelectionChanged(-1);
+	MacroActionSelectionChanged(
+		std::min(idx, (int)macro->Actions().size() - 1));
 	emit(MacroSegmentOrderChanged());
 }
 
@@ -1446,7 +1450,6 @@ void MacroEdit::on_actionRemove_clicked()
 	} else {
 		RemoveMacroAction(currentActionIdx);
 	}
-	MacroActionSelectionChanged(-1);
 }
 
 void MacroEdit::on_actionTop_clicked()
@@ -1513,7 +1516,6 @@ void MacroEdit::on_elseActionRemove_clicked()
 	} else {
 		RemoveMacroElseAction(currentElseActionIdx);
 	}
-	MacroElseActionSelectionChanged(-1);
 }
 
 void MacroEdit::on_elseActionTop_clicked()
@@ -1701,7 +1703,8 @@ void MacroEdit::RemoveMacroElseAction(int idx)
 	if (parentMacro) {
 		RegisterMacroModifyUndoRedo(parentMacro, parentBeforeData);
 	}
-	MacroElseActionSelectionChanged(-1);
+	MacroElseActionSelectionChanged(
+		std::min(idx, (int)macro->ElseActions().size() - 1));
 	emit(MacroSegmentOrderChanged());
 }
 
@@ -1897,7 +1900,8 @@ void MacroEdit::RemoveMacroCondition(int idx)
 	if (parentMacro) {
 		RegisterMacroModifyUndoRedo(parentMacro, parentBeforeData);
 	}
-	MacroConditionSelectionChanged(-1);
+	MacroConditionSelectionChanged(
+		std::min(idx, (int)macro->Conditions().size() - 1));
 	emit(MacroSegmentOrderChanged());
 }
 
@@ -1912,7 +1916,6 @@ void MacroEdit::on_conditionRemove_clicked()
 	} else {
 		RemoveMacroCondition(currentConditionIdx);
 	}
-	MacroConditionSelectionChanged(-1);
 }
 
 void MacroEdit::on_conditionTop_clicked()
