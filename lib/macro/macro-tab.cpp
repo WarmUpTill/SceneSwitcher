@@ -65,6 +65,24 @@ static bool newMacroNameIsValid(const std::string &name)
 	return false;
 }
 
+static bool askForMacroName(QWidget *parent, const QString &title,
+			    const QString &prompt, std::string &name,
+			    QString initialText,
+			    const std::string &currentName = "")
+{
+	while (NameDialog::AskForName(parent, title, prompt, name,
+				      initialText)) {
+		if (name.empty()) {
+			return false;
+		}
+		if (name == currentName || newMacroNameIsValid(name)) {
+			return true;
+		}
+		initialText = QString::fromStdString(name);
+	}
+	return false;
+}
+
 static std::string getMacroCopyName(const std::string &name)
 {
 	// Digits are limited to avoid exceeding the range of int
@@ -97,20 +115,10 @@ bool AdvSceneSwitcher::AddNewMacro(std::shared_ptr<Macro> &res,
 		placeHolderText = fmt.arg(++i);
 	}
 
-	bool accepted = NameDialog::AskForName(
-		this, obs_module_text("AdvSceneSwitcher.macroTab.add"),
-		obs_module_text("AdvSceneSwitcher.macroTab.name"), name,
-		placeHolderText);
-
-	if (!accepted) {
-		return false;
-	}
-
-	if (name.empty()) {
-		return false;
-	}
-
-	if (!newMacroNameIsValid(name)) {
+	if (!askForMacroName(this,
+			     obs_module_text("AdvSceneSwitcher.macroTab.add"),
+			     obs_module_text("AdvSceneSwitcher.macroTab.name"),
+			     name, placeHolderText)) {
 		return false;
 	}
 
@@ -277,14 +285,14 @@ void AdvSceneSwitcher::RenameSelectedMacro()
 
 	std::string oldName = macro->Name();
 	std::string name;
-	if (!NameDialog::AskForName(
-		    this, obs_module_text("AdvSceneSwitcher.windowTitle"),
-		    obs_module_text("AdvSceneSwitcher.item.newName"), name,
-		    QString::fromStdString(oldName))) {
+	if (!askForMacroName(this,
+			     obs_module_text("AdvSceneSwitcher.windowTitle"),
+			     obs_module_text("AdvSceneSwitcher.item.newName"),
+			     name, QString::fromStdString(oldName), oldName)) {
 		return;
 	}
 
-	if (name.empty() || name == oldName || !newMacroNameIsValid(name)) {
+	if (name == oldName) {
 		return;
 	}
 
@@ -332,24 +340,15 @@ bool AdvSceneSwitcher::ResolveMacroImportNameConflict(
 	}
 
 	std::string newName;
-	bool accepted = NameDialog::AskForName(
-		this,
-		obs_module_text(macro->IsGroup()
-					? "AdvSceneSwitcher.macroTab.addGroup"
-					: "AdvSceneSwitcher.macroTab.add"),
-		obs_module_text("AdvSceneSwitcher.macroTab.name"), newName,
-		placeHolderText);
-
-	if (!accepted) {
+	if (!askForMacroName(
+		    this,
+		    obs_module_text(
+			    macro->IsGroup()
+				    ? "AdvSceneSwitcher.macroTab.addGroup"
+				    : "AdvSceneSwitcher.macroTab.add"),
+		    obs_module_text("AdvSceneSwitcher.macroTab.name"), newName,
+		    placeHolderText)) {
 		return false;
-	}
-
-	if (newName.empty()) {
-		return false;
-	}
-
-	if (!newMacroNameIsValid(newName)) {
-		return ResolveMacroImportNameConflict(macro);
 	}
 
 	macro->SetName(newName);
