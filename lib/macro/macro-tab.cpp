@@ -739,6 +739,12 @@ void AdvSceneSwitcher::ShowMacroContextMenu(const QPoint &pos)
 		ui->macros, &MacroTree::UngroupSelectedGroups);
 	ungroup->setEnabled(ui->macros->GroupsSelected());
 
+	auto moveOutOfGroup = menu.addAction(
+		obs_module_text("AdvSceneSwitcher.macroTab.moveOutOfGroup"),
+		ui->macros, &MacroTree::MoveSelectionOutOfGroup);
+	moveOutOfGroup->setShortcut(QKeySequence("Alt+Left"));
+	moveOutOfGroup->setEnabled(ui->macros->CanMoveSelectionOutOfGroup());
+
 	auto expandAll = menu.addAction(
 		obs_module_text("AdvSceneSwitcher.macroTab.expandAllGroups"),
 		ui->macros, &MacroTree::ExpandAll);

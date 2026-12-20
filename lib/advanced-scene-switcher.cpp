@@ -193,6 +193,10 @@ bool AdvSceneSwitcher::eventFilter(QObject *obj, QEvent *event)
 				on_macroDown_clicked();
 				return true;
 			}
+			if (altPressed && pressedKey == Qt::Key_Left) {
+				ui->macros->MoveSelectionOutOfGroup();
+				return true;
+			}
 		}
 	}
 

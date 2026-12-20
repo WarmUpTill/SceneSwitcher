@@ -907,6 +907,17 @@ bool MacroTree::CanGroupSelection() const
 		});
 }
 
+bool MacroTree::CanMoveSelectionOutOfGroup() const
+{
+	const auto items = GetSelectedSubtreeRoots();
+	auto treeModel = GetModel();
+	return std::any_of(items.begin(), items.end(),
+			   [treeModel](const std::shared_ptr<Macro> &m) {
+				   return treeModel->ParentOf(m.get()) !=
+					  nullptr;
+			   });
+}
+
 bool MacroTree::SingleItemSelected() const
 {
 	return selectionModel()->selectedIndexes().size() == 1;
@@ -1130,6 +1141,22 @@ void MacroTree::UngroupSelectedGroups()
 	}
 
 	selectionModel()->clear();
+}
+
+void MacroTree::MoveSelectionOutOfGroup()
+{
+	const auto items = GetSelectedSubtreeRoots();
+	auto lock = LockContext();
+	auto treeModel = GetModel();
+	// Reverse order, as each item is inserted directly after its old group
+	for (auto it = items.rbegin(); it != items.rend(); ++it) {
+		const auto group = treeModel->ParentOf(it->get());
+		if (!group) {
+			continue;
+		}
+		treeModel->Move(*it, treeModel->ParentOf(group),
+				treeModel->RowOf(group) + 1);
+	}
 }
 
 void MacroTree::ExpandAll()

@@ -139,6 +139,7 @@ public:
 	std::vector<std::shared_ptr<Macro>> GetCurrentMacros() const;
 	bool GroupsSelected() const;
 	bool CanGroupSelection() const;
+	bool CanMoveSelectionOutOfGroup() const;
 	bool SingleItemSelected() const;
 	bool SelectionEmpty() const;
 	bool GroupsExist() const;
@@ -151,6 +152,7 @@ public:
 public slots:
 	void GroupSelectedItems();
 	void UngroupSelectedGroups();
+	void MoveSelectionOutOfGroup();
 	void ExpandAll();
 	void CollapseAll();
 	void SelectionChangedHelper(const QItemSelection &,
