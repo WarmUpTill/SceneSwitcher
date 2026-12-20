@@ -24,6 +24,7 @@
 #include <QMenu>
 #include <QShortcut>
 
+#include <algorithm>
 #include <regex>
 
 namespace advss {
@@ -126,6 +127,23 @@ bool AdvSceneSwitcher::AddNewMacro(std::shared_ptr<Macro> &res,
 	return true;
 }
 
+static void
+clearSearchIfMacrosAreHidden(QLineEdit *searchText, MacroTree *tree,
+			     const std::vector<std::shared_ptr<Macro>> &macros)
+{
+	const bool allVisible = std::all_of(
+		macros.begin(), macros.end(),
+		[](const std::shared_ptr<Macro> &macro) {
+			return MacroMatchesSearchFilter(macro.get());
+		});
+	if (allVisible) {
+		return;
+	}
+
+	searchText->clear();
+	tree->scrollTo(tree->currentIndex());
+}
+
 void AdvSceneSwitcher::on_macroAdd_clicked()
 {
 	std::string name;
@@ -139,35 +157,19 @@ void AdvSceneSwitcher::on_macroAdd_clicked()
 	auto selectedMacro = GetSelectedMacro();
 	if (!selectedMacro) {
 		ui->macros->Add(newMacro);
-		MacroSignalManager::Instance()->Add(
-			QString::fromStdString(name));
-		RegisterMacroAddUndoRedo(name);
-		return;
-	}
-
-	if (selectedMacro->IsGroup()) {
+	} else if (selectedMacro->IsGroup()) {
 		ui->macros->ExpandGroup(selectedMacro);
 		Macro::PrepareMoveToGroup(selectedMacro, newMacro);
 		ui->macros->AddToGroup(newMacro, selectedMacro);
-		MacroSignalManager::Instance()->Add(
-			QString::fromStdString(name));
-		RegisterMacroAddUndoRedo(name);
-		return;
-	}
-
-	auto selectedMacroGroup = selectedMacro->Parent();
-	if (!selectedMacroGroup) {
+	} else {
+		Macro::PrepareMoveToGroup(selectedMacro->Parent(), newMacro);
 		ui->macros->Add(newMacro, selectedMacro);
-		MacroSignalManager::Instance()->Add(
-			QString::fromStdString(name));
-		RegisterMacroAddUndoRedo(name);
-		return;
 	}
 
-	Macro::PrepareMoveToGroup(selectedMacroGroup, newMacro);
-	ui->macros->Add(newMacro, selectedMacro);
 	MacroSignalManager::Instance()->Add(QString::fromStdString(name));
 	RegisterMacroAddUndoRedo(name);
+	clearSearchIfMacrosAreHidden(ui->macroSearchText, ui->macros,
+				     {newMacro});
 }
 
 void AdvSceneSwitcher::RemoveMacro(std::shared_ptr<Macro> &macro)
@@ -396,6 +398,8 @@ void AdvSceneSwitcher::ImportMacros()
 	ui->macros->Reset(GetTopLevelMacros(),
 			  GetGlobalMacroSettings()._highlightExecuted);
 	disableAddButtonHighlight();
+	clearSearchIfMacrosAreHidden(ui->macroSearchText, ui->macros,
+				     importedMacros);
 }
 
 void AdvSceneSwitcher::on_macroName_editingFinished()
@@ -790,6 +794,7 @@ void AdvSceneSwitcher::CopyMacro()
 
 	disableAddButtonHighlight();
 	ui->macros->Select(copies);
+	clearSearchIfMacrosAreHidden(ui->macroSearchText, ui->macros, copies);
 }
 
 void AdvSceneSwitcher::PauseSelectedMacros()
