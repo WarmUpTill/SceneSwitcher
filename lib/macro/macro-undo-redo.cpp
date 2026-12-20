@@ -449,7 +449,7 @@ static void removeSegmentFromData(const char *jsonData)
 
 // Callback data format for segment addition:
 // {"macro": "Name", "type": N, "index": N, "id": "...", "logic": N,
-//  "segment": {...}}
+//  "nextLogic": N (optional), "segment": {...}}
 static void addSegmentFromData(const char *jsonData)
 {
 	OBSDataAutoRelease data = obs_data_create_from_json(jsonData);
@@ -518,6 +518,12 @@ static void addSegmentFromData(const char *jsonData)
 			RunAndClearPostLoadSteps();
 			macro->Conditions().at(index)->SetLogicType(
 				(Logic::Type)logic);
+			if (obs_data_has_user_value(data, "nextLogic") &&
+			    index + 1 < (int)macro->Conditions().size()) {
+				macro->Conditions().at(index + 1)->SetLogicType(
+					(Logic::Type)obs_data_get_int(
+						data, "nextLogic"));
+			}
 			macro->UpdateConditionIndices();
 			break;
 		}
@@ -1057,6 +1063,12 @@ void RegisterSegmentRemoveUndoRedo(Macro *macro, SegmentType type, int index,
 	obs_data_set_string(undoData, "id", segmentId.c_str());
 	obs_data_set_int(undoData, "logic", logic);
 	obs_data_set_obj(undoData, "segment", segmentData);
+	if (type == SegmentType::CONDITION && index == 0 &&
+	    macro->Conditions().size() > 1) {
+		obs_data_set_int(
+			undoData, "nextLogic",
+			(int)macro->Conditions().at(1)->GetLogicType());
+	}
 
 	OBSDataAutoRelease redoData = obs_data_create();
 	obs_data_set_string(redoData, "macro", macroName.c_str());
