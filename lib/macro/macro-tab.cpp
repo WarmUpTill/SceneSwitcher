@@ -465,6 +465,7 @@ void AdvSceneSwitcher::MacroSelectionChanged()
 
 	auto macro = GetSelectedMacro();
 	if (!macro) {
+		ui->macroName->clear();
 		SetMacroEditAreaDisabled(true);
 		ui->macroEdit->SetMacro(macro);
 		return;
