@@ -53,9 +53,6 @@ void MacroEdit::on_elseActionTop_clicked() {}
 void MacroEdit::on_elseActionUp_clicked() {}
 void MacroEdit::on_elseActionDown_clicked() {}
 void MacroEdit::on_elseActionBottom_clicked() {}
-void MacroEdit::UpMacroSegmentHotkey() {}
-void MacroEdit::DownMacroSegmentHotkey() {}
-void MacroEdit::DeleteMacroSegmentHotkey() {}
 void MacroEdit::ShowMacroActionsContextMenu(const QPoint &) {}
 void MacroEdit::ShowMacroElseActionsContextMenu(const QPoint &) {}
 void MacroEdit::ShowMacroConditionsContextMenu(const QPoint &) {}

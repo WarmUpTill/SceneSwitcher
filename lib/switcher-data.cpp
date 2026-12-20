@@ -193,38 +193,6 @@ static void startStopToggleHotkeyFunc(void *, obs_hotkey_id, obs_hotkey_t *,
 	}
 }
 
-QWidget *GetSettingsWindow();
-
-static void upMacroSegmentHotkeyFunc(void *, obs_hotkey_id, obs_hotkey_t *,
-				     bool pressed)
-{
-	if (pressed && SettingsWindowIsOpened()) {
-		QMetaObject::invokeMethod(GetSettingsWindow(),
-					  "UpMacroSegementHotkey",
-					  Qt::QueuedConnection);
-	}
-}
-
-static void downMacroSegmentHotkeyFunc(void *, obs_hotkey_id, obs_hotkey_t *,
-				       bool pressed)
-{
-	if (pressed && SettingsWindowIsOpened()) {
-		QMetaObject::invokeMethod(GetSettingsWindow(),
-					  "DownMacroSegementHotkey",
-					  Qt::QueuedConnection);
-	}
-}
-
-static void removeMacroSegmentHotkeyFunc(void *, obs_hotkey_id, obs_hotkey_t *,
-					 bool pressed)
-{
-	if (pressed && SettingsWindowIsOpened()) {
-		QMetaObject::invokeMethod(GetSettingsWindow(),
-					  "DeleteMacroSegementHotkey",
-					  Qt::QueuedConnection);
-	}
-}
-
 static void registerHotkeys()
 {
 	switcher->startHotkey = obs_hotkey_register_frontend(
@@ -240,18 +208,6 @@ static void registerHotkeys()
 		obs_module_text(
 			"AdvSceneSwitcher.hotkey.startStopToggleSwitcherHotkey"),
 		startStopToggleHotkeyFunc, NULL);
-	switcher->upMacroSegment = obs_hotkey_register_frontend(
-		"upMacroSegmentSwitcherHotkey",
-		obs_module_text("AdvSceneSwitcher.hotkey.macro.segment.up"),
-		upMacroSegmentHotkeyFunc, NULL);
-	switcher->downMacroSegment = obs_hotkey_register_frontend(
-		"downMacroSegmentSwitcherHotkey",
-		obs_module_text("AdvSceneSwitcher.hotkey.macro.segment.down"),
-		downMacroSegmentHotkeyFunc, NULL);
-	switcher->removeMacroSegment = obs_hotkey_register_frontend(
-		"removeMacroSegmentSwitcherHotkey",
-		obs_module_text("AdvSceneSwitcher.hotkey.macro.segment.remove"),
-		removeMacroSegmentHotkeyFunc, NULL);
 
 	switcher->hotkeysRegistered = true;
 }
@@ -268,9 +224,6 @@ void SwitcherData::SaveHotkeys(obs_data_t *obj)
 	saveHotkey(obj, startHotkey, "startHotkey");
 	saveHotkey(obj, stopHotkey, "stopHotkey");
 	saveHotkey(obj, toggleHotkey, "toggleHotkey");
-	saveHotkey(obj, upMacroSegment, "upMacroSegmentHotkey");
-	saveHotkey(obj, downMacroSegment, "downMacroSegmentHotkey");
-	saveHotkey(obj, removeMacroSegment, "removeMacroSegmentHotkey");
 }
 
 static void loadHotkey(obs_data_t *obj, obs_hotkey_id id, const char *name)
@@ -289,9 +242,6 @@ void SwitcherData::LoadHotkeys(obs_data_t *obj)
 	loadHotkey(obj, startHotkey, "startHotkey");
 	loadHotkey(obj, stopHotkey, "stopHotkey");
 	loadHotkey(obj, toggleHotkey, "toggleHotkey");
-	loadHotkey(obj, upMacroSegment, "upMacroSegmentHotkey");
-	loadHotkey(obj, downMacroSegment, "downMacroSegmentHotkey");
-	loadHotkey(obj, removeMacroSegment, "removeMacroSegmentHotkey");
 }
 
 } // namespace advss

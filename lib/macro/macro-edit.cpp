@@ -18,7 +18,6 @@
 #include "path-helpers.hpp"
 #include "plugin-state-helpers.hpp"
 #include "splitter-helpers.hpp"
-#include "tab-helpers.hpp"
 #include "ui-helpers.hpp"
 
 #include <QColor>
@@ -36,6 +35,18 @@ static void addSegmentListShortcut(MacroSegmentList *list, const char *key,
 	// Macro edits can be nested, so only the focused list may react
 	shortcut->setContext(Qt::WidgetShortcut);
 	QObject::connect(shortcut, &QShortcut::activated, list, callback);
+}
+
+static void selectAdjacentSegment(MacroSegmentList *list, int currentIdx,
+				  int offset)
+{
+	const int idx = currentIdx == -1 ? 0 : currentIdx + offset;
+	auto widget = list->WidgetAt(idx);
+	if (!widget) {
+		return;
+	}
+	emit list->SelectionChanged(idx);
+	list->ensureWidgetVisible(widget);
 }
 
 static void moveControlsToSplitter(QSplitter *splitter, int idx,
@@ -217,6 +228,28 @@ MacroEdit::MacroEdit(QWidget *parent, QStringList helpMsg)
 			       [this]() { on_elseActionUp_clicked(); });
 	addSegmentListShortcut(ui->elseActionsList, "Alt+Down",
 			       [this]() { on_elseActionDown_clicked(); });
+	addSegmentListShortcut(ui->conditionsList, "Up", [this]() {
+		selectAdjacentSegment(ui->conditionsList, currentConditionIdx,
+				      -1);
+	});
+	addSegmentListShortcut(ui->conditionsList, "Down", [this]() {
+		selectAdjacentSegment(ui->conditionsList, currentConditionIdx,
+				      1);
+	});
+	addSegmentListShortcut(ui->actionsList, "Up", [this]() {
+		selectAdjacentSegment(ui->actionsList, currentActionIdx, -1);
+	});
+	addSegmentListShortcut(ui->actionsList, "Down", [this]() {
+		selectAdjacentSegment(ui->actionsList, currentActionIdx, 1);
+	});
+	addSegmentListShortcut(ui->elseActionsList, "Up", [this]() {
+		selectAdjacentSegment(ui->elseActionsList, currentElseActionIdx,
+				      -1);
+	});
+	addSegmentListShortcut(ui->elseActionsList, "Down", [this]() {
+		selectAdjacentSegment(ui->elseActionsList, currentElseActionIdx,
+				      1);
+	});
 }
 
 void MacroEdit::SetMacro(const std::shared_ptr<Macro> &macro)
@@ -568,7 +601,6 @@ void MacroEdit::SetupMacroSegmentSelection(SegmentType type, int idx)
 	*resetIdx1 = -1;
 	*resetIdx2 = -1;
 
-	lastInteracted = type;
 	HighlightControls();
 }
 
@@ -1255,131 +1287,6 @@ void MacroEdit::ShowMacroConditionsContextMenu(const QPoint &pos)
 			 &MacroEdit::MinimizeConditions, ui->conditionsList);
 }
 
-void MacroEdit::UpMacroSegmentHotkey()
-{
-	if (!MacroTabIsInFocus()) {
-		return;
-	}
-
-	auto macro = _currentMacro;
-	if (!macro) {
-		return;
-	}
-	int actionSize = macro->Actions().size();
-	int conditionSize = macro->Conditions().size();
-
-	if (currentActionIdx == -1 && currentConditionIdx == -1) {
-		if (lastInteracted == SegmentType::CONDITION) {
-			if (conditionSize == 0) {
-				MacroActionSelectionChanged(0);
-			} else {
-				MacroConditionSelectionChanged(0);
-			}
-		} else {
-			if (actionSize == 0) {
-				MacroConditionSelectionChanged(0);
-			} else {
-				MacroActionSelectionChanged(0);
-			}
-		}
-		return;
-	}
-
-	if (currentActionIdx > 0) {
-		MacroActionSelectionChanged(currentActionIdx - 1);
-		return;
-	}
-	if (currentConditionIdx > 0) {
-		MacroConditionSelectionChanged(currentConditionIdx - 1);
-		return;
-	}
-	if (currentActionIdx == 0) {
-		if (conditionSize == 0) {
-			MacroActionSelectionChanged(actionSize - 1);
-		} else {
-			MacroConditionSelectionChanged(conditionSize - 1);
-		}
-		return;
-	}
-	if (currentConditionIdx == 0) {
-		if (actionSize == 0) {
-			MacroConditionSelectionChanged(conditionSize - 1);
-		} else {
-			MacroActionSelectionChanged(actionSize - 1);
-		}
-		return;
-	}
-}
-
-void MacroEdit::DownMacroSegmentHotkey()
-{
-	if (!MacroTabIsInFocus()) {
-		return;
-	}
-
-	auto macro = _currentMacro;
-	if (!macro) {
-		return;
-	}
-	int actionSize = macro->Actions().size();
-	int conditionSize = macro->Conditions().size();
-
-	if (currentActionIdx == -1 && currentConditionIdx == -1) {
-		if (lastInteracted == SegmentType::CONDITION) {
-			if (conditionSize == 0) {
-				MacroActionSelectionChanged(0);
-			} else {
-				MacroConditionSelectionChanged(0);
-			}
-		} else {
-			if (actionSize == 0) {
-				MacroConditionSelectionChanged(0);
-			} else {
-				MacroActionSelectionChanged(0);
-			}
-		}
-		return;
-	}
-
-	if (currentActionIdx < actionSize - 1) {
-		MacroActionSelectionChanged(currentActionIdx + 1);
-		return;
-	}
-	if (currentConditionIdx < conditionSize - 1) {
-		MacroConditionSelectionChanged(currentConditionIdx + 1);
-		return;
-	}
-	if (currentActionIdx == actionSize - 1) {
-		if (conditionSize == 0) {
-			MacroActionSelectionChanged(0);
-		} else {
-			MacroConditionSelectionChanged(0);
-		}
-		return;
-	}
-	if (currentConditionIdx == conditionSize - 1) {
-		if (actionSize == 0) {
-			MacroConditionSelectionChanged(0);
-		} else {
-			MacroActionSelectionChanged(0);
-		}
-		return;
-	}
-}
-
-void MacroEdit::DeleteMacroSegmentHotkey()
-{
-	if (!MacroTabIsInFocus()) {
-		return;
-	}
-
-	if (currentActionIdx != -1) {
-		RemoveMacroAction(currentActionIdx);
-	} else if (currentConditionIdx != -1) {
-		RemoveMacroCondition(currentConditionIdx);
-	}
-}
-
 void MacroEdit::AddMacroAction(Macro *macro, int idx, const std::string &id,
 			       obs_data_t *data)
 {
@@ -1521,7 +1428,6 @@ void MacroEdit::RemoveMacroAction(int idx)
 		RegisterMacroModifyUndoRedo(parentMacro, parentBeforeData);
 	}
 	MacroActionSelectionChanged(-1);
-	lastInteracted = SegmentType::ACTION;
 	emit(MacroSegmentOrderChanged());
 }
 
@@ -1792,7 +1698,6 @@ void MacroEdit::RemoveMacroElseAction(int idx)
 		RegisterMacroModifyUndoRedo(parentMacro, parentBeforeData);
 	}
 	MacroElseActionSelectionChanged(-1);
-	lastInteracted = SegmentType::ELSE_ACTION;
 	emit(MacroSegmentOrderChanged());
 }
 
@@ -1989,7 +1894,6 @@ void MacroEdit::RemoveMacroCondition(int idx)
 		RegisterMacroModifyUndoRedo(parentMacro, parentBeforeData);
 	}
 	MacroConditionSelectionChanged(-1);
-	lastInteracted = SegmentType::CONDITION;
 	emit(MacroSegmentOrderChanged());
 }
 
