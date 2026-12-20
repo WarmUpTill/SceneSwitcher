@@ -115,7 +115,7 @@ void ItemSelection::ChangeSelection(const QString &sel)
 		auto item = _create();
 		bool accepted = _askForSettings(this, *item.get());
 		if (!accepted) {
-			_selection->setCurrentIndex(-1);
+			SetItem(_lastSelectedItem.toStdString());
 			return;
 		}
 		_items.emplace_back(item);
@@ -127,6 +127,10 @@ void ItemSelection::ChangeSelection(const QString &sel)
 		return;
 	}
 	auto item = GetCurrentItem();
+	const bool isPartialFilterText = !item && !sel.isEmpty();
+	if (!isPartialFilterText) {
+		_lastSelectedItem = sel;
+	}
 	if (item) {
 		emit SelectionChanged(QString::fromStdString(item->_name));
 	} else {
@@ -209,6 +213,9 @@ void ItemSelection::RenameItem()
 
 void ItemSelection::RenameItem(const QString &oldName, const QString &name)
 {
+	if (_lastSelectedItem == oldName) {
+		_lastSelectedItem = name;
+	}
 	int idx = _selection->findText(oldName);
 	if (idx == -1) {
 		return;

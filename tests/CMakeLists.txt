@@ -130,7 +130,8 @@ endif()
 
 target_sources(
   ${PROJECT_NAME}
-  PRIVATE test-variable.cpp
+  PRIVATE test-item-selection.cpp
+          test-variable.cpp
           ${ADVSS_SOURCE_DIR}/lib/utils/filter-combo-box.cpp
           ${ADVSS_SOURCE_DIR}/lib/utils/item-selection-helpers.cpp
           ${ADVSS_SOURCE_DIR}/lib/utils/name-dialog.cpp
