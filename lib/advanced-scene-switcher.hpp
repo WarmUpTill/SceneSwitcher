@@ -78,7 +78,6 @@ public slots:
 	/* --- Begin of macro tab section --- */
 public:
 	void SetupMacroTab();
-	bool MacroTabIsInFocus();
 	bool AddNewMacro(std::shared_ptr<Macro> &res, std::string &name);
 	void RemoveMacro(std::shared_ptr<Macro> &);
 	void RemoveSelectedMacros();

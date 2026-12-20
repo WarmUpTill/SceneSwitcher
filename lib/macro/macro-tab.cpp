@@ -832,16 +832,4 @@ void AdvSceneSwitcher::UnpauseSelectedMacros()
 	ui->macros->UpdateRunningStates();
 }
 
-bool MacroTabIsInFocus()
-{
-	return AdvSceneSwitcher::window &&
-	       AdvSceneSwitcher::window->MacroTabIsInFocus();
-}
-
-bool AdvSceneSwitcher::MacroTabIsInFocus()
-{
-	return isActiveWindow() && isAncestorOf(focusWidget()) &&
-	       (ui->tabWidget->currentWidget()->objectName() == "macroTab");
-}
-
 } // namespace advss
