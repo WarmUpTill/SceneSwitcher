@@ -183,6 +183,7 @@ private:
 	void UpdateWidgets(const QModelIndex &parent);
 	void ApplyExpandState(const QModelIndex &parent);
 	void ApplyFilter(const QModelIndex &parent);
+	bool AllMacrosHidden() const;
 	std::vector<std::shared_ptr<Macro>> GetSelectedSubtreeRoots() const;
 	QString GetNewGroupName() const;
 	MacroTreeModel *GetModel() const;
