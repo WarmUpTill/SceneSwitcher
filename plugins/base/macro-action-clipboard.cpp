@@ -191,6 +191,7 @@ MacroActionClipboardEdit::MacroActionClipboardEdit(
 	  _url(new VariableLineEdit(this))
 {
 	populateActionSelection(_actions);
+	_actions->SetRestoreLastSelection(true);
 	_url->setToolTip(obs_module_text(
 		"AdvSceneSwitcher.action.clipboard.copy.image.url.tooltip"));
 

@@ -630,8 +630,11 @@ MacroActionHotkeyEdit::MacroActionHotkeyEdit(
 	  _keyConfigLayout(new QHBoxLayout())
 {
 	populateKeySelection(_keys);
+	_keys->SetRestoreLastSelection(true);
 	populateActionSelection(_actionType);
+	_actionType->SetRestoreLastSelection(true);
 	populateHotkeyTypeSelection(_hotkeyType);
+	_hotkeyType->SetRestoreLastSelection(true);
 
 	QWidget::connect(_actionType, SIGNAL(currentIndexChanged(int)), this,
 			 SLOT(ActionChanged(int)));
