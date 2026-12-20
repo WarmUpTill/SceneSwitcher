@@ -2082,6 +2082,16 @@ void MacroEdit::on_conditionBottom_clicked()
 	MacroConditionSelectionChanged(newIdx);
 }
 
+static void replaceRootCondition(MacroCondition &oldRoot,
+				 MacroCondition &newRoot)
+{
+	auto oldRootLogic = oldRoot.GetLogicType();
+	auto newRootLogic = newRoot.GetLogicType();
+	Logic::ReplaceRoot(oldRootLogic, newRootLogic);
+	oldRoot.SetLogicType(oldRootLogic);
+	newRoot.SetLogicType(newRootLogic);
+}
+
 void MacroEdit::SwapConditions(Macro *m, int pos1, int pos2)
 {
 	if (pos1 == pos2) {
@@ -2097,13 +2107,9 @@ void MacroEdit::SwapConditions(Macro *m, int pos1, int pos2)
 		  m->Conditions().begin() + pos2);
 	m->UpdateConditionIndices();
 
-	auto c1 = m->Conditions().begin() + pos1;
-	auto c2 = m->Conditions().begin() + pos2;
 	if (root) {
-		auto logic1 = (*c1)->GetLogicType();
-		auto logic2 = (*c2)->GetLogicType();
-		(*c1)->SetLogicType(logic2);
-		(*c2)->SetLogicType(logic1);
+		replaceRootCondition(*m->Conditions().at(pos2),
+				     *m->Conditions().at(pos1));
 	}
 
 	auto widget1 = static_cast<MacroConditionEdit *>(
@@ -2168,23 +2174,21 @@ void MacroEdit::MacroConditionReorder(int to, int from)
 		auto lock = LockContext();
 		auto condition = macro->Conditions().at(from);
 		if (to == 0) {
-			condition->SetLogicType(Logic::Type::ROOT_NONE);
+			replaceRootCondition(*macro->Conditions().at(0),
+					     *condition);
 			static_cast<MacroConditionEdit *>(
 				ui->conditionsList->WidgetAt(from))
 				->SetRootNode(true);
-			macro->Conditions().at(0)->SetLogicType(
-				Logic::Type::AND);
 			static_cast<MacroConditionEdit *>(
 				ui->conditionsList->WidgetAt(0))
 				->SetRootNode(false);
 		}
 		if (from == 0) {
-			condition->SetLogicType(Logic::Type::AND);
+			replaceRootCondition(*condition,
+					     *macro->Conditions().at(1));
 			static_cast<MacroConditionEdit *>(
 				ui->conditionsList->WidgetAt(from))
 				->SetRootNode(false);
-			macro->Conditions().at(1)->SetLogicType(
-				Logic::Type::ROOT_NONE);
 			static_cast<MacroConditionEdit *>(
 				ui->conditionsList->WidgetAt(1))
 				->SetRootNode(true);

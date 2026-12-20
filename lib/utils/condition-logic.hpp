@@ -35,6 +35,7 @@ public:
 	void SetType(const Type &type) { _type = type; }
 	bool IsRootType() const;
 	static bool IsNegationType(Logic::Type);
+	static void ReplaceRoot(Type &oldRoot, Type &newRoot);
 	bool IsValidSelection(bool isRootCondition) const;
 
 	static bool ApplyConditionLogic(Type, bool currentMatchResult,

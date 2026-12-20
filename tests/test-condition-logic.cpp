@@ -188,3 +188,51 @@ TEST_CASE("Short circuit", "[conditon-logic]")
 					  testFunction, "");
 	REQUIRE(functionWasRun);
 }
+
+TEST_CASE("Replace root", "[conditon-logic]")
+{
+	using Type = advss::Logic::Type;
+
+	struct TestCase {
+		Type oldRoot;
+		Type newRoot;
+		Type expectedOldRoot;
+		Type expectedNewRoot;
+	};
+	const auto testCase = GENERATE(TestCase{Type::ROOT_NONE, Type::AND,
+						Type::AND, Type::ROOT_NONE},
+				       TestCase{Type::ROOT_NONE, Type::OR,
+						Type::OR, Type::ROOT_NONE},
+				       TestCase{Type::ROOT_NONE, Type::AND_NOT,
+						Type::AND, Type::ROOT_NOT},
+				       TestCase{Type::ROOT_NONE, Type::OR_NOT,
+						Type::OR, Type::ROOT_NOT},
+				       TestCase{Type::ROOT_NOT, Type::AND,
+						Type::AND_NOT, Type::ROOT_NONE},
+				       TestCase{Type::ROOT_NOT, Type::OR,
+						Type::OR_NOT, Type::ROOT_NONE},
+				       TestCase{Type::ROOT_NOT, Type::AND_NOT,
+						Type::AND_NOT, Type::ROOT_NOT},
+				       TestCase{Type::ROOT_NOT, Type::OR_NOT,
+						Type::OR_NOT, Type::ROOT_NOT});
+
+	auto oldRoot = testCase.oldRoot;
+	auto newRoot = testCase.newRoot;
+	advss::Logic::ReplaceRoot(oldRoot, newRoot);
+	REQUIRE(oldRoot == testCase.expectedOldRoot);
+	REQUIRE(newRoot == testCase.expectedNewRoot);
+
+	// Moving the condition back has to restore the original logic
+	advss::Logic::ReplaceRoot(newRoot, oldRoot);
+	REQUIRE(oldRoot == testCase.oldRoot);
+	REQUIRE(newRoot == testCase.newRoot);
+}
+
+TEST_CASE("Replace root with skipped condition", "[conditon-logic]")
+{
+	auto oldRoot = advss::Logic::Type::ROOT_NONE;
+	auto newRoot = advss::Logic::Type::NONE;
+	advss::Logic::ReplaceRoot(oldRoot, newRoot);
+	REQUIRE(oldRoot == advss::Logic::Type::AND);
+	REQUIRE(newRoot == advss::Logic::Type::ROOT_NONE);
+}
