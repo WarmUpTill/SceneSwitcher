@@ -49,20 +49,21 @@ void SwitchButton::paintEvent(QPaintEvent *)
 	painter.setRenderHint(QPainter::Antialiasing);
 	QPalette pal = palette();
 
+	QColor outline = pal.color(QPalette::Midlight);
 	if (!isEnabled()) {
-		painter.setPen(pal.color(QPalette::Midlight));
 		painter.setOpacity(0.5);
 	} else if (_mouseDown) {
-		painter.setPen(pal.color(QPalette::Light));
+		outline = pal.color(QPalette::Light);
 	} else if (underMouse() || hasFocus()) {
-		painter.setPen(QPen(pal.brush(QPalette::Highlight), 1));
-	} else {
-		painter.setPen(pal.color(QPalette::Midlight));
+		outline = pal.color(_checked ? QPalette::Light
+					     : QPalette::Highlight);
+	} else if (_checked) {
+		outline = pal.color(QPalette::Highlight);
 	}
 
-	if (_checked) {
-		painter.setBrush(pal.color(QPalette::Button));
-	}
+	painter.setPen(QPen(outline, 1));
+	painter.setBrush(_checked ? pal.brush(QPalette::Highlight)
+				  : Qt::NoBrush);
 	const qreal radius = height() / 2;
 	painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5),
 				radius, radius);
@@ -75,7 +76,9 @@ void SwitchButton::paintEvent(QPaintEvent *)
 	if (_checked) {
 		valueRect.moveLeft(width() / 2);
 	}
-	painter.setBrush(pal.color(QPalette::Base));
+	painter.setPen(Qt::NoPen);
+	painter.setBrush(_checked ? pal.color(QPalette::HighlightedText)
+				  : pal.color(QPalette::Midlight));
 	painter.drawEllipse(valueRect);
 }
 
