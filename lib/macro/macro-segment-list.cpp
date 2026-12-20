@@ -10,6 +10,7 @@
 #include <QMouseEvent>
 #include <QScrollBar>
 #include <QSpacerItem>
+#include <QTimer>
 #include <QtGlobal>
 
 namespace advss {
@@ -259,6 +260,27 @@ void MacroSegmentList::SetSelection(int idx) const
 			widget->SetSelected(i == idx);
 		}
 	}
+}
+
+void MacroSegmentList::ScrollToSegment(const QPointer<MacroSegmentEdit> &segment)
+{
+	if (!segment) {
+		return;
+	}
+
+	const int top = segment->mapTo(widget(), QPoint(0, 0)).y();
+	const int halfHeight =
+		std::min(segment->height(), viewport()->height()) / 2;
+	const int oldScrollPos = verticalScrollBar()->value();
+	ensureVisible(horizontalScrollBar()->value(), top + halfHeight, 0,
+		      halfHeight);
+	if (verticalScrollBar()->value() == oldScrollPos) {
+		return;
+	}
+
+	// Segments set up by scrolling grow and can move this segment again
+	QTimer::singleShot(0, this,
+			   [this, segment]() { ScrollToSegment(segment); });
 }
 
 bool MacroSegmentList::eventFilter(QObject *object, QEvent *event)

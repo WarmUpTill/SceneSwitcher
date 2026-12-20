@@ -4,6 +4,7 @@
 #include <thread>
 
 #include <QLabel>
+#include <QPointer>
 #include <QScrollArea>
 #include <QStackedWidget>
 #include <QVBoxLayout>
@@ -43,6 +44,7 @@ public:
 
 	void SetCollapsed(bool) const;
 	void SetSelection(int idx) const;
+	void ScrollToSegment(const QPointer<MacroSegmentEdit> &segment);
 	QVBoxLayout *ContentLayout() const { return _contentLayout; }
 
 	QSize minimumSizeHint() const override;
