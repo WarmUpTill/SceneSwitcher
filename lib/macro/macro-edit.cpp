@@ -424,6 +424,10 @@ bool MacroEdit::MoveSegment(SegmentType type, int from, int to)
 	const auto moveWidget = [from, to](MacroSegmentList *list) {
 		auto layout = list->ContentLayout();
 		layout->insertItem(to, layout->takeAt(from));
+		const QPointer<MacroSegmentEdit> segment = list->WidgetAt(to);
+		QTimer::singleShot(0, list, [list, segment]() {
+			list->ScrollToSegment(segment);
+		});
 	};
 
 	{
