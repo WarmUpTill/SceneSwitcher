@@ -98,6 +98,8 @@ static void updateMacroEditSegment(AdvSceneSwitcher *window,
 	auto *const macroEdit = window->ui->macroEdit;
 	const auto current = macroEdit->GetMacro();
 	if (!current || current->Name() != macroName) {
+		const auto macro = GetWeakMacroByName(macroName.c_str()).lock();
+		macroEdit->ClearSegmentWidgetCacheFor(macro.get());
 		return;
 	}
 
@@ -707,6 +709,8 @@ static void restoreMacroStateFromData(const char *jsonData)
 	if (isCurrent) {
 		MacroSegmentList::SetCachingEnabled(false);
 		macroEdit->SetMacro({});
+	} else if (macroEdit) {
+		macroEdit->ClearSegmentWidgetCacheFor(macro.get());
 	}
 
 	const QList<int> savedCondSplitter =
