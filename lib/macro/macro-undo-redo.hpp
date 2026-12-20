@@ -36,5 +36,8 @@ void RegisterGroupDeleteUndoRedo(Macro *macro);
 void RegisterMacroModifyUndoRedo(Macro *parentMacro, obs_data_t *beforeData);
 void RegisterMacrosImportUndoRedo(
 	const std::vector<std::shared_ptr<Macro>> &importedMacros);
+std::string SaveMacroOrder();
+void RegisterMacroMoveUndoRedo(const std::string &macroName,
+			       const std::string &orderBefore);
 
 } // namespace advss

@@ -470,8 +470,10 @@ void AdvSceneSwitcher::CheckFirstTimeSetup()
 	auto macro = wiz::FirstRunWizard::ShowWizard(this, &wasSkipped);
 	if (macro) {
 		renameMacroIfNecessary(macro);
-		QTimer::singleShot(0, this,
-				   [this, macro]() { ui->macros->Add(macro); });
+		QTimer::singleShot(0, this, [this, macro]() {
+			ui->macros->Add(macro);
+			RegisterMacroAddUndoRedo(macro->Name());
+		});
 	}
 	if (wasSkipped) {
 		ui->alwaysShowFeatureTabs->setChecked(true);
@@ -488,6 +490,7 @@ void AdvSceneSwitcher::on_openSetupWizard_clicked()
 
 	renameMacroIfNecessary(macro);
 	ui->macros->Add(macro);
+	RegisterMacroAddUndoRedo(macro->Name());
 	ui->tabWidget->setCurrentWidget(ui->macroTab);
 }
 

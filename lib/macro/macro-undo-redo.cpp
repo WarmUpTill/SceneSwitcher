@@ -304,6 +304,69 @@ static void restoreGroupWithChildrenFromData(const char *jsonData)
 	}
 }
 
+// Callback data format, in tree order:
+// {"macros": [{"name": "...", "parent_group": "..."}, ...]}
+static void restoreMacroOrderFromData(const char *jsonData)
+{
+	OBSDataAutoRelease data = obs_data_create_from_json(jsonData);
+	if (!data) {
+		return;
+	}
+	OBSDataArrayAutoRelease order = obs_data_get_array(data, "macros");
+	const size_t count = obs_data_array_count(order);
+
+	{
+		auto lock = LockContext();
+		auto &macros = GetTopLevelMacros();
+		if (count != macros.size()) {
+			blog(LOG_WARNING, "cannot restore macro order: "
+					  "macro count changed");
+			return;
+		}
+
+		std::deque<std::shared_ptr<Macro>> reordered;
+		std::vector<std::shared_ptr<Macro>> parents;
+		for (size_t i = 0; i < count; i++) {
+			OBSDataAutoRelease entry =
+				obs_data_array_item(order, i);
+			const std::string name =
+				obs_data_get_string(entry, "name");
+			const std::string parentName =
+				obs_data_get_string(entry, "parent_group");
+			auto macro = GetWeakMacroByName(name.c_str()).lock();
+			auto parent =
+				GetWeakMacroByName(parentName.c_str()).lock();
+			if (!macro || (!parentName.empty() && !parent)) {
+				blog(LOG_WARNING,
+				     "cannot restore macro order: "
+				     "\"%s\" or its group not found",
+				     name.c_str());
+				return;
+			}
+			reordered.emplace_back(macro);
+			parents.emplace_back(parent);
+		}
+
+		for (const auto &macro : reordered) {
+			macro->SetParent(nullptr);
+			macro->ResetGroupSize();
+		}
+		// Attach children before their groups, so each group already
+		// has its final size when it is added to its own parent
+		for (size_t i = count; i-- > 0;) {
+			Macro::PrepareMoveToGroup(parents[i], reordered[i]);
+		}
+		macros = std::move(reordered);
+	}
+
+	auto *const window = AdvSceneSwitcher::window;
+	if (SettingsWindowIsOpened() && window) {
+		window->ui->macros->Reset(
+			GetTopLevelMacros(),
+			GetGlobalMacroSettings()._highlightExecuted);
+	}
+}
+
 // ---------------------------------------------------------------------------
 // Group-level undo/redo callbacks
 // ---------------------------------------------------------------------------
@@ -1449,6 +1512,39 @@ void RegisterMacrosImportUndoRedo(
 		&deleteMacrosBatch, &restoreMacrosBatch,
 		obs_data_get_json(undoData), obs_data_get_json(redoData),
 		false);
+}
+
+std::string SaveMacroOrder()
+{
+	OBSDataArrayAutoRelease order = obs_data_array_create();
+	for (const auto &macro : GetTopLevelMacros()) {
+		const auto parent = macro->Parent();
+		OBSDataAutoRelease entry = obs_data_create();
+		obs_data_set_string(entry, "name", macro->Name().c_str());
+		obs_data_set_string(entry, "parent_group",
+				    parent ? parent->Name().c_str() : "");
+		obs_data_array_push_back(order, entry);
+	}
+	OBSDataAutoRelease data = obs_data_create();
+	obs_data_set_array(data, "macros", order);
+	return obs_data_get_json(data);
+}
+
+void RegisterMacroMoveUndoRedo(const std::string &macroName,
+			       const std::string &orderBefore)
+{
+	if (!UndoRedoEnabled()) {
+		return;
+	}
+
+	const auto orderAfter = SaveMacroOrder();
+	const std::string actionName =
+		fmtUndoName("AdvSceneSwitcher.undo.moveMacro", macroName);
+	obs_frontend_add_undo_redo_action(actionName.c_str(),
+					  &restoreMacroOrderFromData,
+					  &restoreMacroOrderFromData,
+					  orderBefore.c_str(),
+					  orderAfter.c_str(), false);
 }
 
 } // namespace advss
