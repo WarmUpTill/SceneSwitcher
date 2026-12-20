@@ -998,6 +998,79 @@ TEST_CASE("Macro tree rows are not tab stops", "[macro-tree]")
 	}
 }
 
+TEST_CASE("Macro tree selection after reset", "[macro-tree]")
+{
+	TreeFixture f("A, G1[B, C], D, E");
+	int selectionChanges = 0;
+	const auto countSelectionChanges = [&]() {
+		QObject::connect(f.Tree(), &MacroTree::MacroSelectionChanged,
+				 [&]() { selectionChanges++; });
+	};
+
+	SECTION("No selection")
+	{
+		countSelectionChanges();
+		f.Reset();
+		REQUIRE(f.Tree()->SelectionEmpty());
+		REQUIRE(selectionChanges == 0);
+	}
+
+	SECTION("Single macro")
+	{
+		f.ClickRow("C");
+		countSelectionChanges();
+		f.Reset();
+		REQUIRE(f.CurrentMacros() == Names{"C"});
+		REQUIRE(selectionChanges == 1);
+	}
+
+	SECTION("Multiple macros")
+	{
+		f.SelectRows({"A", "C", "E"});
+		f.Reset();
+		REQUIRE(f.CurrentMacros() == Names{"A", "C", "E"});
+	}
+
+	SECTION("Macro inserted before selection")
+	{
+		f.ClickRow("D");
+		InsertMacroSubtree(0, {std::make_shared<Macro>("X")}, {});
+		f.Reset();
+		REQUIRE(f.CurrentMacros() == Names{"D"});
+	}
+
+	SECTION("Last macro selected and earlier macro removed")
+	{
+		f.ClickRow("E");
+		RemoveMacroSubtree(GetMacro("A"));
+		f.Reset();
+		REQUIRE(f.CurrentMacros() == Names{"E"});
+	}
+
+	SECTION("Selected group removed")
+	{
+		f.ClickRow("G1");
+		countSelectionChanges();
+		Macro::RemoveGroup(GetMacro("G1"));
+		f.Reset();
+		REQUIRE(f.Tree()->SelectionEmpty());
+		REQUIRE(selectionChanges == 1);
+	}
+
+	SECTION("Selected macro hidden by collapsed group")
+	{
+		f.ClickRow("B");
+		countSelectionChanges();
+		GetMacro("G1")->SetCollapsed(true);
+		f.Reset();
+		REQUIRE(f.Tree()->SelectionEmpty());
+		REQUIRE(selectionChanges == 1);
+		REQUIRE(GetMacro("G1")->IsCollapsed());
+	}
+
+	f.CheckInvariants();
+}
+
 TEST_CASE("Macro tree rename", "[macro-tree]")
 {
 	TreeFixture f("A, G1{B}, C");

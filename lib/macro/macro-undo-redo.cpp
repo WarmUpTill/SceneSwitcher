@@ -334,6 +334,7 @@ static void removeGroupFromData(const char *jsonData)
 		window->ui->macros->Reset(
 			GetTopLevelMacros(),
 			GetGlobalMacroSettings()._highlightExecuted);
+		window->ui->macroEdit->ClearSegmentWidgetCacheFor(group.get());
 	}
 
 	MacroSignalManager::Instance()->Remove(
