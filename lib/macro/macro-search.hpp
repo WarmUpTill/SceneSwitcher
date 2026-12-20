@@ -33,6 +33,7 @@ struct MacroSearchSettings {
 };
 
 void CheckMacroSearchVisibility();
+void ShowMacroSearchIfNeeded();
 void SetupMacroSearchWidgets(QLayout *searchLayout, QLineEdit *searchText,
 			     QPushButton *searchClear, QComboBox *searchType,
 			     RegexConfigWidget *searchRegex,

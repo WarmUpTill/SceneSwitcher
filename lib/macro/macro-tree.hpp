@@ -159,6 +159,7 @@ public slots:
 signals:
 	void MacroSelectionAboutToChange();
 	void MacroSelectionChanged();
+	void MacrosChanged();
 
 protected:
 	void dropEvent(QDropEvent *event) override;

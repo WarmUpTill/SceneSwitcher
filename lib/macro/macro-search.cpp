@@ -99,6 +99,14 @@ void CheckMacroSearchVisibility()
 	refreshFilter();
 }
 
+void ShowMacroSearchIfNeeded()
+{
+	if (searchEnabled || !shouldShowSearch()) {
+		return;
+	}
+	CheckMacroSearchVisibility();
+}
+
 void SetupMacroSearchWidgets(QLayout *searchLayoutArg, QLineEdit *searchText,
 			     QPushButton *searchClear, QComboBox *searchTypeArg,
 			     RegexConfigWidget *searchRegexArg,
