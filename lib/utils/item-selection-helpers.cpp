@@ -246,9 +246,16 @@ void ItemSelection::RemoveItem()
 		return;
 	}
 
-	auto name = item->_name;
+	const auto name = item->_name;
+	const QString removeWarning =
+		obs_module_text("AdvSceneSwitcher.item.removePopup.text");
+	if (!DisplayMessage(removeWarning.arg(QString::fromStdString(name)),
+			    true)) {
+		return;
+	}
+
 	for (auto it = _items.begin(); it != _items.end(); ++it) {
-		if (it->get()->_name == item->_name) {
+		if (it->get()->_name == name) {
 			_items.erase(it);
 			break;
 		}
