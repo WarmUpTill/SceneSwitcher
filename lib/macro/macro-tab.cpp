@@ -820,6 +820,22 @@ void AdvSceneSwitcher::PauseSelectedMacros()
 	ui->macros->UpdateRunningStates();
 }
 
+void AdvSceneSwitcher::TogglePauseOfSelectedMacros()
+{
+	const auto macros = GetMacrosWithGroupContents(GetSelectedMacros());
+	const bool anyRunning =
+		std::any_of(macros.begin(), macros.end(),
+			    [](const std::shared_ptr<Macro> &macro) {
+				    return !macro->IsGroup() &&
+					   !macro->Paused();
+			    });
+	if (anyRunning) {
+		PauseSelectedMacros();
+	} else {
+		UnpauseSelectedMacros();
+	}
+}
+
 void AdvSceneSwitcher::UnpauseSelectedMacros()
 {
 	auto selectedMacros = GetSelectedMacros();

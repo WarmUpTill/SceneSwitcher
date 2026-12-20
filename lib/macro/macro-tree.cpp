@@ -13,6 +13,7 @@
 
 #include <QDropEvent>
 #include <QHBoxLayout>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QMimeData>
 #include <QMouseEvent>
@@ -1013,6 +1014,27 @@ bool MacroTree::MoveSelection(const DropTarget &target)
 		moved |= treeModel->Move(item, target.parent, row);
 	}
 	return moved;
+}
+
+void MacroTree::keyPressEvent(QKeyEvent *event)
+{
+	const auto group = GetModel()->MacroAt(currentIndex());
+	const bool noModifiers = (event->modifiers() & ~Qt::KeypadModifier) ==
+				 Qt::NoModifier;
+	if (!group || !group->IsGroup() || !noModifiers) {
+		QTreeView::keyPressEvent(event);
+		return;
+	}
+
+	if (event->key() == Qt::Key_Left && !group->IsCollapsed()) {
+		SetGroupExpanded(group.get(), false);
+		return;
+	}
+	if (event->key() == Qt::Key_Right && group->IsCollapsed()) {
+		SetGroupExpanded(group.get(), true);
+		return;
+	}
+	QTreeView::keyPressEvent(event);
 }
 
 void MacroTree::dropEvent(QDropEvent *event)
