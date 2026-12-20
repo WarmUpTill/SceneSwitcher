@@ -247,9 +247,7 @@ void ItemSelection::RemoveItem()
 	}
 
 	const auto name = item->_name;
-	const QString removeWarning =
-		obs_module_text("AdvSceneSwitcher.item.removePopup.text");
-	if (!DisplayMessage(removeWarning.arg(QString::fromStdString(name)),
+	if (!DisplayMessage(GetRemoveWarning(QString::fromStdString(name)),
 			    true)) {
 		return;
 	}
@@ -272,6 +270,13 @@ void ItemSelection::RemoveItem(const QString &name)
 		SetItem("");
 	}
 	_selection->removeItem(idx);
+}
+
+QString ItemSelection::GetRemoveWarning(const QString &name) const
+{
+	return QString(obs_module_text(
+			       "AdvSceneSwitcher.item.removePopup.text"))
+		.arg(name);
 }
 
 Item *ItemSelection::GetCurrentItem()

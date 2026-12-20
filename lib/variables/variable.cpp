@@ -4,6 +4,7 @@
 #include "plugin-state-helpers.hpp"
 #include "ui-helpers.hpp"
 #include "utility.hpp"
+#include "variable-usage.hpp"
 
 #include <obs.hpp>
 
@@ -352,6 +353,12 @@ VariableSelection::VariableSelection(QWidget *parent)
 	QWidget::connect(this, SIGNAL(ItemRemoved(const QString &)),
 			 VariableSignalManager::Instance(),
 			 SIGNAL(Remove(const QString &)));
+}
+
+QString VariableSelection::GetRemoveWarning(const QString &name) const
+{
+	return ItemSelection::GetRemoveWarning(name) +
+	       GetVariableUsageWarning({name});
 }
 
 void VariableSelection::SetVariable(const std::string &variable)

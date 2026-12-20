@@ -1,10 +1,13 @@
 #include "variable-usage.hpp"
 #include "macro-helpers.hpp"
 #include "macro.hpp"
+#include "obs-module-helper.hpp"
 #include "sync-helpers.hpp"
 #include "variable-ref.hpp"
 
 #include <obs.hpp>
+
+#include <set>
 
 namespace advss {
 
@@ -53,6 +56,34 @@ GetVariablesUsedByMacros(const std::vector<std::shared_ptr<Macro>> &macros)
 		}
 	}
 	return result;
+}
+
+QString GetVariableUsageWarning(const QStringList &variableNames)
+{
+	const auto usage = GetVariableUsage();
+	std::set<std::string> macroNames;
+	for (const auto &name : variableNames) {
+		const auto it = usage.find(name.toStdString());
+		if (it != usage.end()) {
+			macroNames.insert(it->second.macroNames.begin(),
+					  it->second.macroNames.end());
+		}
+	}
+
+	if (macroNames.empty()) {
+		return "";
+	}
+
+	if (macroNames.size() == 1) {
+		return QString("\n\n") +
+		       obs_module_text(
+			       "AdvSceneSwitcher.variable.remove.usage.single");
+	}
+
+	return "\n\n" +
+	       QString(obs_module_text(
+			       "AdvSceneSwitcher.variable.remove.usage.multiple"))
+		       .arg(macroNames.size());
 }
 
 } // namespace advss
