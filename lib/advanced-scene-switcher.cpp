@@ -172,6 +172,17 @@ bool AdvSceneSwitcher::eventFilter(QObject *obj, QEvent *event)
 				   !ui->macros->SelectionEmpty() &&
 				   !ui->macros->GroupsSelected()) {
 				CopyMacro();
+			} else if (pressedKey == Qt::Key_G &&
+				   keyEvent->modifiers() ==
+					   Qt::ControlModifier &&
+				   !keyEvent->isAutoRepeat()) {
+				ui->macros->GroupSelectedItems();
+			} else if (pressedKey == Qt::Key_G &&
+				   keyEvent->modifiers() ==
+					   (Qt::ControlModifier |
+					    Qt::ShiftModifier) &&
+				   !keyEvent->isAutoRepeat()) {
+				ui->macros->UngroupSelectedGroups();
 			} else if (pressedKey == Qt::Key_Space &&
 				   keyEvent->modifiers() == Qt::NoModifier) {
 				if (!keyEvent->isAutoRepeat()) {

@@ -732,11 +732,13 @@ void AdvSceneSwitcher::ShowMacroContextMenu(const QPoint &pos)
 	auto group = menu.addAction(
 		obs_module_text("AdvSceneSwitcher.macroTab.group"), ui->macros,
 		&MacroTree::GroupSelectedItems);
+	group->setShortcut(QKeySequence("Ctrl+G"));
 	group->setEnabled(ui->macros->CanGroupSelection());
 
 	auto ungroup = menu.addAction(
 		obs_module_text("AdvSceneSwitcher.macroTab.ungroup"),
 		ui->macros, &MacroTree::UngroupSelectedGroups);
+	ungroup->setShortcut(QKeySequence("Ctrl+Shift+G"));
 	ungroup->setEnabled(ui->macros->GroupsSelected());
 
 	auto moveOutOfGroup = menu.addAction(
