@@ -1130,14 +1130,27 @@ void MacroTree::SelectionChangedHelper(const QItemSelection &,
 	emit MacroSelectionChanged();
 }
 
+bool MacroTree::AllMacrosHidden() const
+{
+	for (int row = 0; row < model()->rowCount(); row++) {
+		if (!isRowHidden(row, {})) {
+			return false;
+		}
+	}
+	return true;
+}
+
 void MacroTree::paintEvent(QPaintEvent *event)
 {
-	if (model() && model()->rowCount() == 0) {
+	if (model() && AllMacrosHidden()) {
 		QPainter painter(viewport());
 		const QRect rectangle =
 			QRect(0, 0, size().width(), size().height());
 		QRect boundingRect;
-		QString text(obs_module_text("AdvSceneSwitcher.macroTab.help"));
+		QString text(obs_module_text(
+			model()->rowCount() == 0
+				? "AdvSceneSwitcher.macroTab.help"
+				: "AdvSceneSwitcher.macroTab.search.noMatch"));
 		painter.drawText(rectangle, Qt::AlignCenter | Qt::TextWordWrap,
 				 text, &boundingRect);
 	} else {
