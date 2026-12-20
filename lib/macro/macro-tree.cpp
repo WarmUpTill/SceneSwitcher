@@ -841,7 +841,10 @@ void MacroTree::Up(std::shared_ptr<Macro> item) const
 	if (row <= 0) {
 		return;
 	}
-	treeModel->Move(item, treeModel->ParentOf(item.get()), row - 1);
+	const auto orderBefore = SaveMacroOrder();
+	if (treeModel->Move(item, treeModel->ParentOf(item.get()), row - 1)) {
+		RegisterMacroMoveUndoRedo(item->Name(), orderBefore);
+	}
 }
 
 void MacroTree::Down(std::shared_ptr<Macro> item) const
@@ -853,7 +856,10 @@ void MacroTree::Down(std::shared_ptr<Macro> item) const
 	if (row == -1 || row + 1 >= treeModel->ChildCount(parent)) {
 		return;
 	}
-	treeModel->Move(item, parent, row + 2);
+	const auto orderBefore = SaveMacroOrder();
+	if (treeModel->Move(item, parent, row + 2)) {
+		RegisterMacroMoveUndoRedo(item->Name(), orderBefore);
+	}
 }
 
 std::shared_ptr<Macro> MacroTree::GetCurrentMacro() const
@@ -1017,12 +1023,16 @@ bool MacroTree::MoveSelection(const DropTarget &target)
 	auto lock = LockContext();
 	auto treeModel = GetModel();
 	const auto insertBefore = treeModel->ChildAt(target.parent, target.row);
+	const auto orderBefore = SaveMacroOrder();
 	bool moved = false;
 	for (const auto &item : items) {
 		const int row = insertBefore
 					? treeModel->RowOf(insertBefore)
 					: treeModel->ChildCount(target.parent);
 		moved |= treeModel->Move(item, target.parent, row);
+	}
+	if (moved) {
+		RegisterMacroMoveUndoRedo(items.front()->Name(), orderBefore);
 	}
 	return moved;
 }
@@ -1148,14 +1158,19 @@ void MacroTree::MoveSelectionOutOfGroup()
 	const auto items = GetSelectedSubtreeRoots();
 	auto lock = LockContext();
 	auto treeModel = GetModel();
+	const auto orderBefore = SaveMacroOrder();
+	bool moved = false;
 	// Reverse order, as each item is inserted directly after its old group
 	for (auto it = items.rbegin(); it != items.rend(); ++it) {
 		const auto group = treeModel->ParentOf(it->get());
 		if (!group) {
 			continue;
 		}
-		treeModel->Move(*it, treeModel->ParentOf(group),
-				treeModel->RowOf(group) + 1);
+		moved |= treeModel->Move(*it, treeModel->ParentOf(group),
+					 treeModel->RowOf(group) + 1);
+	}
+	if (moved) {
+		RegisterMacroMoveUndoRedo(items.front()->Name(), orderBefore);
 	}
 }
 
