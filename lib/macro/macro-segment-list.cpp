@@ -545,6 +545,7 @@ void MacroSegmentList::CheckDropLine(const QPoint &pos)
 {
 	int idx = GetSegmentIndexFromPos(pos);
 	if (idx == _dragPosition) {
+		HideLastDropLine();
 		return;
 	}
 	auto action = MacroSegmentEdit::DropLineState::ABOVE;
