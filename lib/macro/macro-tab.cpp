@@ -636,6 +636,8 @@ void AdvSceneSwitcher::SetupMacroTab()
 				ui->macroSearchRegex,
 				ui->macroSearchShowSettings,
 				[this]() { ui->macros->RefreshFilter(); });
+	connect(ui->macros, &MacroTree::MacrosChanged, this,
+		&ShowMacroSearchIfNeeded);
 	auto searchShortcut = new QShortcut(QKeySequence("Ctrl+F"),
 					    ui->macroListMacroEditSplitter);
 	searchShortcut->setContext(Qt::WidgetWithChildrenShortcut);
@@ -792,6 +794,7 @@ void AdvSceneSwitcher::CopyMacro()
 		}
 	}
 
+	ShowMacroSearchIfNeeded();
 	disableAddButtonHighlight();
 	ui->macros->Select(copies);
 	clearSearchIfMacrosAreHidden(ui->macroSearchText, ui->macros, copies);

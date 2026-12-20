@@ -685,6 +685,7 @@ void MacroTree::UpdateWidgets()
 	UpdateWidgets(QModelIndex());
 	ApplyExpandState(QModelIndex());
 	ApplyFilter(QModelIndex());
+	emit MacrosChanged();
 }
 
 void MacroTree::UpdateWidgets(const QModelIndex &parent)
