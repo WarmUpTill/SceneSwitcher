@@ -172,6 +172,12 @@ bool AdvSceneSwitcher::eventFilter(QObject *obj, QEvent *event)
 				   !ui->macros->SelectionEmpty() &&
 				   !ui->macros->GroupsSelected()) {
 				CopyMacro();
+			} else if (pressedKey == Qt::Key_Space &&
+				   keyEvent->modifiers() == Qt::NoModifier) {
+				if (!keyEvent->isAutoRepeat()) {
+					TogglePauseOfSelectedMacros();
+				}
+				return true;
 			}
 
 			// Arrow keys carry the keypad modifier on macOS
