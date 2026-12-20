@@ -31,12 +31,16 @@ protected:
 	void resizeEvent(QResizeEvent *event);
 
 private:
+	void ApplyColumnWidths();
+	void StoreColumnWidth(int column, int width) const;
+
 	QTableWidget *_table;
 	QToolButton *_add;
 	QToolButton *_remove;
 	QLabel *_help;
 
 	QObject *_highlightConnection = nullptr;
+	bool _applyingColumnWidths = false;
 };
 
 EXPORT void AddItemTableRow(QTableWidget *table, const QStringList &cells);

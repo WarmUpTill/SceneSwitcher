@@ -48,6 +48,7 @@ static void enableDock(bool enable)
 	}
 
 	dockWidget = new VariableTable(dockSettings);
+	dockWidget->setObjectName("variableDock");
 	dockWidget->HideDockOptions();
 	if (obs_frontend_add_dock_by_id(
 		    "advss-variable-dock",
