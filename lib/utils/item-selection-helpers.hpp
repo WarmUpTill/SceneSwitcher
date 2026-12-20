@@ -110,6 +110,7 @@ private:
 	std::string_view _addStr;
 	std::string_view _conflictStr;
 	bool _showRenameContextMenu = true;
+	QString _lastSelectedItem;
 };
 
 } // namespace advss

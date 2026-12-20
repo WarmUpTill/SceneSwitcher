@@ -1,0 +1,133 @@
+#include "catch.hpp"
+
+#include <item-selection-helpers.hpp>
+
+#include <obs.hpp>
+
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace {
+
+using namespace advss;
+
+bool acceptDialog = false;
+int dialogCount = 0;
+
+std::shared_ptr<Item> createItem()
+{
+	return std::make_shared<Item>("new");
+}
+
+bool askForSettings(QWidget *, Item &)
+{
+	dialogCount++;
+	return acceptDialog;
+}
+
+class SelectionFixture {
+public:
+	explicit SelectionFixture(bool filter)
+	{
+		acceptDialog = false;
+		dialogCount = 0;
+		FilterComboBox::SetFilterBehaviourEnabled(filter);
+		_items = {std::make_shared<Item>("a"),
+			  std::make_shared<Item>("b")};
+		_selection = std::make_unique<ItemSelection>(_items, createItem,
+							     askForSettings);
+		QObject::connect(_selection.get(),
+				 &ItemSelection::SelectionChanged,
+				 [this](const QString &name) {
+					 _reported = name.toStdString();
+				 });
+	}
+
+	~SelectionFixture()
+	{
+		FilterComboBox::SetFilterBehaviourEnabled(false);
+	}
+
+	ItemSelection &Selection() { return *_selection; }
+	QComboBox *List() { return _selection->findChild<QComboBox *>(); }
+	void SelectAddEntry() { List()->setCurrentIndex(List()->count() - 1); }
+
+	void RequireSelected(const std::string &name)
+	{
+		REQUIRE(List()->currentText().toStdString() == name);
+		REQUIRE(_reported == name);
+	}
+
+private:
+	std::deque<std::shared_ptr<Item>> _items;
+	std::unique_ptr<ItemSelection> _selection;
+	std::string _reported;
+};
+
+} // namespace
+
+TEST_CASE("Item selection add entry", "[item-selection]")
+{
+	const bool filter = GENERATE(false, true);
+	SelectionFixture f(filter);
+
+	SECTION("Cancel restores the selected item")
+	{
+		f.Selection().SetItem("b");
+		f.SelectAddEntry();
+		REQUIRE(dialogCount == 1);
+		f.RequireSelected("b");
+
+		f.SelectAddEntry();
+		REQUIRE(dialogCount == 2);
+		f.RequireSelected("b");
+	}
+
+	SECTION("Cancel without selected item")
+	{
+		f.Selection().SetItem("");
+		f.SelectAddEntry();
+		REQUIRE(dialogCount == 1);
+		f.RequireSelected("");
+	}
+
+	SECTION("Cancel after selection was cleared")
+	{
+		f.Selection().SetItem("b");
+		f.Selection().SetItem("");
+		f.SelectAddEntry();
+		f.RequireSelected("");
+	}
+
+	SECTION("Cancel after selected item was renamed")
+	{
+		f.Selection().SetItem("b");
+		OBSDataAutoRelease data = obs_data_create();
+		obs_data_set_string(data, "name", "c");
+		f.Selection().GetCurrentItem()->Load(data);
+		QMetaObject::invokeMethod(&f.Selection(), "RenameItem",
+					  Q_ARG(QString, "b"),
+					  Q_ARG(QString, "c"));
+		f.SelectAddEntry();
+		f.RequireSelected("c");
+	}
+
+	SECTION("Accept selects the new item")
+	{
+		f.Selection().SetItem("b");
+		acceptDialog = true;
+		f.SelectAddEntry();
+		f.RequireSelected("new");
+	}
+}
+
+TEST_CASE("Item selection cancel add after typing", "[item-selection]")
+{
+	SelectionFixture f(true);
+	f.Selection().SetItem("b");
+	f.List()->setEditText("Adv");
+	f.SelectAddEntry();
+	REQUIRE(dialogCount == 1);
+	f.RequireSelected("b");
+}
