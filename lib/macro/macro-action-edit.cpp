@@ -46,6 +46,7 @@ MacroActionEdit::MacroActionEdit(QWidget *parent,
 			 SLOT(UpdateActionState()));
 
 	populateActionSelection(_actionSelection);
+	_actionSelection->SetRestoreLastSelection(true);
 
 	_enable->setToolTip(obs_module_text(
 		"AdvSceneSwitcher.macroTab.tooltip.actionEnableSwitch"));
@@ -111,7 +112,7 @@ void MacroActionEdit::ActionSelectionChanged(const QString &text)
 	}
 
 	std::string id = MacroActionFactory::GetIdByName(text);
-	if (id.empty()) {
+	if (id.empty() || id == (*_entryData)->GetId()) {
 		return;
 	}
 

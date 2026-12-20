@@ -67,6 +67,11 @@ void FilterComboBox::SetAllowUnmatchedSelection(bool allow)
 	_allowUnmatchedSelection = allow;
 }
 
+void FilterComboBox::SetRestoreLastSelection(bool restore)
+{
+	_restoreLastSelection = restore;
+}
+
 void FilterComboBox::setCurrentText(const QString &text)
 {
 	if (_filteringEnabled) {
@@ -103,8 +108,10 @@ void FilterComboBox::focusOutEvent(QFocusEvent *event)
 {
 	// Reset on invalid selection
 	if (!_allowUnmatchedSelection && findText(currentText()) == -1) {
-		setCurrentIndex(-1);
-		Emit(-1, "");
+		const int idx =
+			_restoreLastSelection ? findText(_lastMatchedText) : -1;
+		setCurrentIndex(idx);
+		Emit(idx, idx == -1 ? "" : _lastMatchedText);
 	}
 
 	QComboBox::focusOutEvent(event);
@@ -145,6 +152,10 @@ void FilterComboBox::CompleterHighlightChanged(const QModelIndex &index)
 
 void FilterComboBox::TextChanged(const QString &text)
 {
+	if (currentIndex() == -1 || findText(text) != -1) {
+		_lastMatchedText = text;
+	}
+
 	auto c = completer();
 	const bool completerActive = c->completionCount() > 0;
 	int count = completerActive ? _lastCompleterHighlightRow + 1 : 1;

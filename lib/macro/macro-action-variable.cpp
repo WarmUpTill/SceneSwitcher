@@ -139,6 +139,7 @@ MacroActionVariableEdit::MacroActionVariableEdit(
 	  _entryLayout(new QVBoxLayout())
 {
 	populateActionSelection(_actions);
+	_actions->SetRestoreLastSelection(true);
 
 	QWidget::connect(_variables, SIGNAL(SelectionChanged(const QString &)),
 			 this, SLOT(VariableChanged(const QString &)));

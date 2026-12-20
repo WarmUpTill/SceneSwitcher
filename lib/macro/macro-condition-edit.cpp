@@ -129,6 +129,7 @@ MacroConditionEdit::MacroConditionEdit(
 
 	Logic::PopulateLogicTypeSelection(_logicSelection, isRootCondition);
 	populateConditionSelection(_conditionSelection);
+	_conditionSelection->SetRestoreLastSelection(true);
 
 	_enable->setToolTip(obs_module_text(
 		"AdvSceneSwitcher.macroTab.tooltip.conditionEnableSwitch"));
@@ -256,7 +257,7 @@ void MacroConditionEdit::ConditionSelectionChanged(const QString &text)
 	}
 
 	std::string id = MacroConditionFactory::GetIdByName(text);
-	if (id.empty()) {
+	if (id.empty() || id == (*_entryData)->GetId()) {
 		return;
 	}
 

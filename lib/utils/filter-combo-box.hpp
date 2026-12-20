@@ -14,6 +14,7 @@ public:
 		       const QString &placehodler = "");
 	static void SetFilterBehaviourEnabled(bool);
 	void SetAllowUnmatchedSelection(bool allow);
+	void SetRestoreLastSelection(bool restore);
 
 	void setCurrentText(const QString &text);
 	void setItemText(int index, const QString &text);
@@ -31,6 +32,8 @@ private:
 	void Emit(int index, const QString &text);
 
 	bool _allowUnmatchedSelection = false;
+	bool _restoreLastSelection = false;
+	QString _lastMatchedText;
 	int _lastEmittedIndex = -1;
 	QString _lastEmittedText;
 

@@ -541,6 +541,7 @@ MacroActionMacroEdit::MacroActionMacroEdit(
 	populateActionSectionSelection(_actionSections);
 	populateActionSelectionTypes(_actionSelectionType);
 	populateActionTypes(_actionTypes);
+	_actionTypes->SetRestoreLastSelection(true);
 
 	_conditionMacros->HideSelectedMacro();
 	_conditionMacros->HideGroups();

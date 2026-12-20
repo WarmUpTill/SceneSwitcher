@@ -326,6 +326,7 @@ VariableActionStringEdit::VariableActionStringEdit(
 	_stringLength->setMaximum(999);
 	populateDirectionSelection(_direction);
 	populateCaseTypeSelection(_caseType);
+	_caseType->SetRestoreLastSelection(true);
 
 	QWidget::connect(
 		_subStringStart,
