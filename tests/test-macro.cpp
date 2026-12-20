@@ -670,3 +670,76 @@ TEST_CASE("Imported macros get a new hotkey ID", "[macro]")
 
 	advss::GetTopLevelMacros().clear();
 }
+
+TEST_CASE("Move actions", "[macro]")
+{
+	advss::Macro macro("test");
+	const bool isElse = GENERATE(false, true);
+	auto &actions = isElse ? macro.ElseActions() : macro.Actions();
+	const auto move = [&macro, isElse](int from, int to) {
+		return isElse ? macro.MoveElseAction(from, to)
+			      : macro.MoveAction(from, to);
+	};
+	for (int i = 0; i < 4; i++) {
+		actions.emplace_back(std::make_shared<StubAction>(&macro));
+	}
+	const auto original = actions;
+
+	REQUIRE_FALSE(move(1, 1));
+	REQUIRE_FALSE(move(-1, 0));
+	REQUIRE_FALSE(move(0, -1));
+	REQUIRE_FALSE(move(4, 0));
+	REQUIRE_FALSE(move(0, 4));
+	REQUIRE(actions == original);
+
+	REQUIRE(move(0, 2));
+	REQUIRE(actions[0] == original[1]);
+	REQUIRE(actions[1] == original[2]);
+	REQUIRE(actions[2] == original[0]);
+	REQUIRE(actions[3] == original[3]);
+	for (int i = 0; i < 4; i++) {
+		REQUIRE(actions[i]->GetIndex() == i);
+	}
+
+	REQUIRE(move(2, 0));
+	REQUIRE(actions == original);
+}
+
+TEST_CASE("Moving conditions back restores order and logic", "[macro]")
+{
+	using Type = advss::Logic::Type;
+
+	advss::Macro macro("test");
+	auto &conditions = macro.Conditions();
+	const std::vector<Type> logic = {Type::ROOT_NOT, Type::OR,
+					 Type::AND_NOT, Type::OR_NOT};
+	for (const auto type : logic) {
+		conditions.emplace_back(
+			std::make_shared<StubCondition>(&macro));
+		conditions.back()->SetLogicType(type);
+	}
+	const auto original = conditions;
+
+	for (int from = 0; from < 4; from++) {
+		for (int to = 0; to < 4; to++) {
+			if (from == to) {
+				continue;
+			}
+			REQUIRE(macro.MoveCondition(from, to));
+			REQUIRE(conditions[to] == original[from]);
+			for (int i = 0; i < 4; i++) {
+				REQUIRE(conditions[i]->GetIndex() == i);
+				const auto type = conditions[i]->GetLogicType();
+				REQUIRE(advss::Logic(type).IsValidSelection(i ==
+									    0));
+			}
+
+			REQUIRE(macro.MoveCondition(to, from));
+			REQUIRE(conditions == original);
+			for (int i = 0; i < 4; i++) {
+				REQUIRE(conditions[i]->GetLogicType() ==
+					logic[i]);
+			}
+		}
+	}
+}

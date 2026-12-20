@@ -923,6 +923,63 @@ void Macro::UpdateConditionIndices()
 	updateIndicesHelper(list);
 }
 
+template<typename T>
+static bool moveSegmentHelper(std::deque<std::shared_ptr<T>> &list, int from,
+			      int to)
+{
+	const int size = (int)list.size();
+	if (from == to || from < 0 || from >= size || to < 0 || to >= size) {
+		return false;
+	}
+
+	auto segment = list.at(from);
+	list.erase(list.begin() + from);
+	list.insert(list.begin() + to, segment);
+	return true;
+}
+
+bool Macro::MoveAction(int from, int to)
+{
+	if (!moveSegmentHelper(_actions, from, to)) {
+		return false;
+	}
+	UpdateActionIndices();
+	return true;
+}
+
+bool Macro::MoveElseAction(int from, int to)
+{
+	if (!moveSegmentHelper(_elseActions, from, to)) {
+		return false;
+	}
+	UpdateElseActionIndices();
+	return true;
+}
+
+static void replaceRootCondition(MacroCondition &oldRoot,
+				 MacroCondition &newRoot)
+{
+	auto oldRootLogic = oldRoot.GetLogicType();
+	auto newRootLogic = newRoot.GetLogicType();
+	Logic::ReplaceRoot(oldRootLogic, newRootLogic);
+	oldRoot.SetLogicType(oldRootLogic);
+	newRoot.SetLogicType(newRootLogic);
+}
+
+bool Macro::MoveCondition(int from, int to)
+{
+	if (!moveSegmentHelper(_conditions, from, to)) {
+		return false;
+	}
+	if (from == 0 || to == 0) {
+		const int oldRootIdx = from == 0 ? to : 1;
+		replaceRootCondition(*_conditions.at(oldRootIdx),
+				     *_conditions.at(0));
+	}
+	UpdateConditionIndices();
+	return true;
+}
+
 std::shared_ptr<Macro> Macro::Parent() const
 {
 	return _parent.lock();

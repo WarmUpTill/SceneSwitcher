@@ -129,6 +129,9 @@ public:
 	void UpdateActionIndices();
 	void UpdateElseActionIndices();
 	void UpdateConditionIndices();
+	bool MoveAction(int from, int to);
+	bool MoveElseAction(int from, int to);
+	bool MoveCondition(int from, int to);
 
 	// Group controls
 	static std::shared_ptr<Macro>

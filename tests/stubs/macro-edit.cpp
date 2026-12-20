@@ -26,9 +26,6 @@ void MacroEdit::ResetActionHighlights() {}
 void MacroEdit::SetActionData(Macro &) const {}
 void MacroEdit::SetElseActionData(Macro &) const {}
 void MacroEdit::SetConditionData(Macro &) const {}
-void MacroEdit::SwapActions(Macro *, int, int) {}
-void MacroEdit::SwapElseActions(Macro *, int, int) {}
-void MacroEdit::SwapConditions(Macro *, int, int) {}
 void MacroEdit::CopyMacroSegment() {}
 void MacroEdit::PasteMacroSegment() {}
 bool MacroEdit::IsEmpty() const

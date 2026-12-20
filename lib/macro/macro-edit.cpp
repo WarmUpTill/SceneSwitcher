@@ -375,6 +375,96 @@ void MacroEdit::RemoveSegmentWidget(SegmentType type, int idx)
 	}
 }
 
+bool MacroEdit::MoveSegment(SegmentType type, int from, int to)
+{
+	auto macro = _currentMacro;
+	if (!macro) {
+		return false;
+	}
+
+	const auto moveWidget = [from, to](MacroSegmentList *list) {
+		auto layout = list->ContentLayout();
+		layout->insertItem(to, layout->takeAt(from));
+	};
+
+	{
+		auto lock = LockContext();
+		switch (type) {
+		case SegmentType::ACTION:
+			if (!macro->MoveAction(from, to)) {
+				return false;
+			}
+			moveWidget(ui->actionsList);
+			SetActionData(*macro);
+			break;
+		case SegmentType::ELSE_ACTION:
+			if (!macro->MoveElseAction(from, to)) {
+				return false;
+			}
+			moveWidget(ui->elseActionsList);
+			SetElseActionData(*macro);
+			break;
+		case SegmentType::CONDITION:
+			if (!macro->MoveCondition(from, to)) {
+				return false;
+			}
+			moveWidget(ui->conditionsList);
+			SetConditionData(*macro);
+			if (from == 0 || to == 0) {
+				const int oldRootIdx = from == 0 ? to : 1;
+				static_cast<MacroConditionEdit *>(
+					ui->conditionsList->WidgetAt(0))
+					->SetRootNode(true);
+				static_cast<MacroConditionEdit *>(
+					ui->conditionsList->WidgetAt(
+						oldRootIdx))
+					->SetRootNode(false);
+			}
+			break;
+		}
+	}
+
+	SetupMacroSegmentSelection(type, to);
+	switch (type) {
+	case SegmentType::ACTION:
+		HighlightAction(to);
+		break;
+	case SegmentType::ELSE_ACTION:
+		HighlightElseAction(to);
+		break;
+	case SegmentType::CONDITION:
+		HighlightCondition(to);
+		break;
+	}
+	emit(MacroSegmentOrderChanged());
+	return true;
+}
+
+void MacroEdit::ReorderSegment(SegmentType type, int to, int from)
+{
+	auto macro = _currentMacro;
+	if (!macro) {
+		return;
+	}
+
+	Macro *const parentMacro = macro->GetNestedParentMacro();
+	OBSDataAutoRelease parentBeforeData;
+	if (parentMacro) {
+		parentBeforeData = obs_data_create();
+		parentMacro->Save(parentBeforeData);
+	}
+
+	if (!MoveSegment(type, from, to)) {
+		return;
+	}
+
+	if (parentMacro) {
+		RegisterMacroModifyUndoRedo(parentMacro, parentBeforeData);
+	} else {
+		RegisterSegmentMoveUndoRedo(macro.get(), type, from, to);
+	}
+}
+
 void MacroEdit::ClearSegmentWidgetCacheFor(Macro *macro) const
 {
 	ui->conditionsList->ClearWidgetsFromCacheFor(macro);
@@ -1458,7 +1548,6 @@ void MacroEdit::on_actionUp_clicked()
 		return;
 	}
 	MoveMacroActionUp(currentActionIdx);
-	MacroActionSelectionChanged(currentActionIdx - 1);
 }
 
 void MacroEdit::on_actionDown_clicked()
@@ -1468,7 +1557,6 @@ void MacroEdit::on_actionDown_clicked()
 		return;
 	}
 	MoveMacroActionDown(currentActionIdx);
-	MacroActionSelectionChanged(currentActionIdx + 1);
 }
 
 void MacroEdit::on_actionBottom_clicked()
@@ -1527,7 +1615,6 @@ void MacroEdit::on_elseActionUp_clicked()
 		return;
 	}
 	MoveMacroElseActionUp(currentElseActionIdx);
-	MacroElseActionSelectionChanged(currentElseActionIdx - 1);
 }
 
 void MacroEdit::on_elseActionDown_clicked()
@@ -1538,7 +1625,6 @@ void MacroEdit::on_elseActionDown_clicked()
 		return;
 	}
 	MoveMacroElseActionDown(currentElseActionIdx);
-	MacroElseActionSelectionChanged(currentElseActionIdx + 1);
 }
 
 void MacroEdit::on_elseActionBottom_clicked()
@@ -1551,56 +1637,14 @@ void MacroEdit::on_elseActionBottom_clicked()
 	MacroElseActionSelectionChanged(newIdx);
 }
 
-void MacroEdit::SwapActions(Macro *m, int pos1, int pos2)
-{
-	if (pos1 == pos2) {
-		return;
-	}
-	if (pos1 > pos2) {
-		std::swap(pos1, pos2);
-	}
-
-	auto lock = LockContext();
-	iter_swap(m->Actions().begin() + pos1, m->Actions().begin() + pos2);
-	m->UpdateActionIndices();
-	auto widget1 = static_cast<MacroActionEdit *>(
-		ui->actionsList->ContentLayout()->takeAt(pos1)->widget());
-	auto widget2 = static_cast<MacroActionEdit *>(
-		ui->actionsList->ContentLayout()->takeAt(pos2 - 1)->widget());
-	ui->actionsList->Insert(pos1, widget2);
-	ui->actionsList->Insert(pos2, widget1);
-	SetActionData(*m);
-	emit(MacroSegmentOrderChanged());
-}
-
 void MacroEdit::MoveMacroActionUp(int idx)
 {
-	auto macro = _currentMacro;
-	if (!macro) {
-		return;
-	}
-
-	if (idx < 1 || idx >= (int)macro->Actions().size()) {
-		return;
-	}
-
-	SwapActions(macro.get(), idx, idx - 1);
-	HighlightAction(idx - 1);
+	MacroActionReorder(idx - 1, idx);
 }
 
 void MacroEdit::MoveMacroActionDown(int idx)
 {
-	auto macro = _currentMacro;
-	if (!macro) {
-		return;
-	}
-
-	if (idx < 0 || idx >= (int)macro->Actions().size() - 1) {
-		return;
-	}
-
-	SwapActions(macro.get(), idx, idx + 1);
-	HighlightAction(idx + 1);
+	MacroActionReorder(idx + 1, idx);
 }
 
 void MacroEdit::MacroElseActionSelectionChanged(int idx)
@@ -1610,28 +1654,7 @@ void MacroEdit::MacroElseActionSelectionChanged(int idx)
 
 void MacroEdit::MacroElseActionReorder(int to, int from)
 {
-	auto macro = _currentMacro;
-	if (!macro) {
-		return;
-	}
-
-	if (to == from || from < 0 || from > (int)macro->ElseActions().size() ||
-	    to < 0 || to > (int)macro->ElseActions().size()) {
-		return;
-	}
-	{
-		auto lock = LockContext();
-		auto action = macro->ElseActions().at(from);
-		macro->ElseActions().erase(macro->ElseActions().begin() + from);
-		macro->ElseActions().insert(macro->ElseActions().begin() + to,
-					    action);
-		macro->UpdateElseActionIndices();
-		ui->elseActionsList->ContentLayout()->insertItem(
-			to, ui->elseActionsList->ContentLayout()->takeAt(from));
-		SetElseActionData(*macro);
-	}
-	HighlightElseAction(to);
-	emit(MacroSegmentOrderChanged());
+	ReorderSegment(SegmentType::ELSE_ACTION, to, from);
 }
 
 void MacroEdit::AddMacroElseAction(Macro *macro, int idx, const std::string &id,
@@ -1767,59 +1790,14 @@ void MacroEdit::RemoveMacroElseAction(int idx)
 	emit(MacroSegmentOrderChanged());
 }
 
-void MacroEdit::SwapElseActions(Macro *m, int pos1, int pos2)
-{
-	if (pos1 == pos2) {
-		return;
-	}
-	if (pos1 > pos2) {
-		std::swap(pos1, pos2);
-	}
-
-	auto lock = LockContext();
-	iter_swap(m->ElseActions().begin() + pos1,
-		  m->ElseActions().begin() + pos2);
-	m->UpdateElseActionIndices();
-	auto widget1 = static_cast<MacroActionEdit *>(
-		ui->elseActionsList->ContentLayout()->takeAt(pos1)->widget());
-	auto widget2 = static_cast<MacroActionEdit *>(
-		ui->elseActionsList->ContentLayout()
-			->takeAt(pos2 - 1)
-			->widget());
-	ui->elseActionsList->Insert(pos1, widget2);
-	ui->elseActionsList->Insert(pos2, widget1);
-	SetElseActionData(*m);
-	emit(MacroSegmentOrderChanged());
-}
-
 void MacroEdit::MoveMacroElseActionUp(int idx)
 {
-	auto macro = _currentMacro;
-	if (!macro) {
-		return;
-	}
-
-	if (idx < 1 || idx >= (int)macro->ElseActions().size()) {
-		return;
-	}
-
-	SwapElseActions(macro.get(), idx, idx - 1);
-	HighlightElseAction(idx - 1);
+	MacroElseActionReorder(idx - 1, idx);
 }
 
 void MacroEdit::MoveMacroElseActionDown(int idx)
 {
-	auto macro = _currentMacro;
-	if (!macro) {
-		return;
-	}
-
-	if (idx < 0 || idx >= (int)macro->ElseActions().size() - 1) {
-		return;
-	}
-
-	SwapElseActions(macro.get(), idx, idx + 1);
-	HighlightElseAction(idx + 1);
+	MacroElseActionReorder(idx + 1, idx);
 }
 
 void MacroEdit::MacroActionSelectionChanged(int idx)
@@ -1829,27 +1807,7 @@ void MacroEdit::MacroActionSelectionChanged(int idx)
 
 void MacroEdit::MacroActionReorder(int to, int from)
 {
-	auto macro = _currentMacro;
-	if (!macro) {
-		return;
-	}
-
-	if (to == from || from < 0 || from > (int)macro->Actions().size() ||
-	    to < 0 || to > (int)macro->Actions().size()) {
-		return;
-	}
-	{
-		auto lock = LockContext();
-		auto action = macro->Actions().at(from);
-		macro->Actions().erase(macro->Actions().begin() + from);
-		macro->Actions().insert(macro->Actions().begin() + to, action);
-		macro->UpdateActionIndices();
-		ui->actionsList->ContentLayout()->insertItem(
-			to, ui->actionsList->ContentLayout()->takeAt(from));
-		SetActionData(*macro);
-	}
-	HighlightAction(to);
-	emit(MacroSegmentOrderChanged());
+	ReorderSegment(SegmentType::ACTION, to, from);
 }
 
 void MacroEdit::AddMacroCondition(int idx)
@@ -2058,7 +2016,6 @@ void MacroEdit::on_conditionUp_clicked()
 		return;
 	}
 	MoveMacroConditionUp(currentConditionIdx);
-	MacroConditionSelectionChanged(currentConditionIdx - 1);
 }
 
 void MacroEdit::on_conditionDown_clicked()
@@ -2069,7 +2026,6 @@ void MacroEdit::on_conditionDown_clicked()
 		return;
 	}
 	MoveMacroConditionDown(currentConditionIdx);
-	MacroConditionSelectionChanged(currentConditionIdx + 1);
 }
 
 void MacroEdit::on_conditionBottom_clicked()
@@ -2082,76 +2038,14 @@ void MacroEdit::on_conditionBottom_clicked()
 	MacroConditionSelectionChanged(newIdx);
 }
 
-static void replaceRootCondition(MacroCondition &oldRoot,
-				 MacroCondition &newRoot)
-{
-	auto oldRootLogic = oldRoot.GetLogicType();
-	auto newRootLogic = newRoot.GetLogicType();
-	Logic::ReplaceRoot(oldRootLogic, newRootLogic);
-	oldRoot.SetLogicType(oldRootLogic);
-	newRoot.SetLogicType(newRootLogic);
-}
-
-void MacroEdit::SwapConditions(Macro *m, int pos1, int pos2)
-{
-	if (pos1 == pos2) {
-		return;
-	}
-	if (pos1 > pos2) {
-		std::swap(pos1, pos2);
-	}
-
-	bool root = pos1 == 0;
-	auto lock = LockContext();
-	iter_swap(m->Conditions().begin() + pos1,
-		  m->Conditions().begin() + pos2);
-	m->UpdateConditionIndices();
-
-	if (root) {
-		replaceRootCondition(*m->Conditions().at(pos2),
-				     *m->Conditions().at(pos1));
-	}
-
-	auto widget1 = static_cast<MacroConditionEdit *>(
-		ui->conditionsList->ContentLayout()->takeAt(pos1)->widget());
-	auto widget2 = static_cast<MacroConditionEdit *>(
-		ui->conditionsList->ContentLayout()->takeAt(pos2 - 1)->widget());
-	ui->conditionsList->Insert(pos1, widget2);
-	ui->conditionsList->Insert(pos2, widget1);
-	SetConditionData(*m);
-	widget2->SetRootNode(root);
-	widget1->SetRootNode(false);
-	emit(MacroSegmentOrderChanged());
-}
-
 void MacroEdit::MoveMacroConditionUp(int idx)
 {
-	auto macro = _currentMacro;
-	if (!macro) {
-		return;
-	}
-
-	if (idx < 1 || idx >= (int)macro->Conditions().size()) {
-		return;
-	}
-
-	SwapConditions(macro.get(), idx, idx - 1);
-	HighlightCondition(idx - 1);
+	MacroConditionReorder(idx - 1, idx);
 }
 
 void MacroEdit::MoveMacroConditionDown(int idx)
 {
-	auto macro = _currentMacro;
-	if (!macro) {
-		return;
-	}
-
-	if (idx < 0 || idx >= (int)macro->Conditions().size() - 1) {
-		return;
-	}
-
-	SwapConditions(macro.get(), idx, idx + 1);
-	HighlightCondition(idx + 1);
+	MacroConditionReorder(idx + 1, idx);
 }
 
 void MacroEdit::MacroConditionSelectionChanged(int idx)
@@ -2161,48 +2055,7 @@ void MacroEdit::MacroConditionSelectionChanged(int idx)
 
 void MacroEdit::MacroConditionReorder(int to, int from)
 {
-	auto macro = _currentMacro;
-	if (!macro) {
-		return;
-	}
-
-	if (to == from || from < 0 || from > (int)macro->Conditions().size() ||
-	    to < 0 || to > (int)macro->Conditions().size()) {
-		return;
-	}
-	{
-		auto lock = LockContext();
-		auto condition = macro->Conditions().at(from);
-		if (to == 0) {
-			replaceRootCondition(*macro->Conditions().at(0),
-					     *condition);
-			static_cast<MacroConditionEdit *>(
-				ui->conditionsList->WidgetAt(from))
-				->SetRootNode(true);
-			static_cast<MacroConditionEdit *>(
-				ui->conditionsList->WidgetAt(0))
-				->SetRootNode(false);
-		}
-		if (from == 0) {
-			replaceRootCondition(*condition,
-					     *macro->Conditions().at(1));
-			static_cast<MacroConditionEdit *>(
-				ui->conditionsList->WidgetAt(from))
-				->SetRootNode(false);
-			static_cast<MacroConditionEdit *>(
-				ui->conditionsList->WidgetAt(1))
-				->SetRootNode(true);
-		}
-		macro->Conditions().erase(macro->Conditions().begin() + from);
-		macro->Conditions().insert(macro->Conditions().begin() + to,
-					   condition);
-		macro->UpdateConditionIndices();
-		ui->conditionsList->ContentLayout()->insertItem(
-			to, ui->conditionsList->ContentLayout()->takeAt(from));
-		SetConditionData(*macro);
-	}
-	HighlightCondition(to);
-	emit(MacroSegmentOrderChanged());
+	ReorderSegment(SegmentType::CONDITION, to, from);
 }
 
 bool MacroEdit::IsEmpty() const
