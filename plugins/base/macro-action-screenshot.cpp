@@ -275,9 +275,7 @@ void MacroActionScreenshotEdit::SceneChanged(const SceneSelection &s)
 
 void MacroActionScreenshotEdit::SaveTypeChanged(int index)
 {
-	if (_loading || !_entryData) {
-	}
-
+	GUARD_LOADING_AND_LOCK();
 	_entryData->_saveType =
 		static_cast<MacroActionScreenshot::SaveType>(index);
 	SetWidgetVisibility();
@@ -285,9 +283,7 @@ void MacroActionScreenshotEdit::SaveTypeChanged(int index)
 
 void MacroActionScreenshotEdit::TargetTypeChanged(int index)
 {
-	if (_loading || !_entryData) {
-	}
-
+	GUARD_LOADING_AND_LOCK();
 	_entryData->_targetType =
 		static_cast<MacroActionScreenshot::TargetType>(index);
 	SetWidgetVisibility();
