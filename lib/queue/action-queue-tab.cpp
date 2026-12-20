@@ -87,6 +87,8 @@ static QStringList getCellLabels(ActionQueue *queue, bool addName = true)
 	return result;
 }
 
+static constexpr int lastEmptyColumn = 2;
+
 static void updateQueueStatus(QTableWidget *table)
 {
 	for (int row = 0; row < table->rowCount(); row++) {
@@ -103,6 +105,8 @@ static void updateQueueStatus(QTableWidget *table)
 
 		UpdateItemTableRow(table, row,
 				   getCellLabels(queue.get(), false));
+		SetItemTableSortValue(table, row, lastEmptyColumn,
+				      getSecondsSinceLastEmpty(queue.get()));
 	}
 }
 
@@ -223,6 +227,7 @@ ActionQueueTable::ActionQueueTable(QTabWidget *parent)
 		auto q = std::static_pointer_cast<ActionQueue>(queue);
 		AddItemTableRow(Table(), getCellLabels(q.get()));
 	}
+	updateQueueStatus(Table());
 
 	SetHelpVisible(GetActionQueues().empty());
 }
