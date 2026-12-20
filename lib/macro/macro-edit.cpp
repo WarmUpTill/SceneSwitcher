@@ -305,6 +305,7 @@ void MacroEdit::InsertSegmentWidget(SegmentType type, int idx)
 			idx, new MacroActionEdit(this, &macro->Actions()[idx]));
 		SetActionData(*macro);
 		ui->actionsList->SetHelpMsgVisible(false);
+		MacroActionSelectionChanged(idx);
 		break;
 	}
 	case SegmentType::ELSE_ACTION: {
@@ -316,6 +317,7 @@ void MacroEdit::InsertSegmentWidget(SegmentType type, int idx)
 			new MacroActionEdit(this, &macro->ElseActions()[idx]));
 		SetElseActionData(*macro);
 		ui->elseActionsList->SetHelpMsgVisible(false);
+		MacroElseActionSelectionChanged(idx);
 		break;
 	}
 	case SegmentType::CONDITION: {
@@ -326,13 +328,14 @@ void MacroEdit::InsertSegmentWidget(SegmentType type, int idx)
 			idx,
 			new MacroConditionEdit(this, &macro->Conditions()[idx],
 					       idx == 0));
+		SetConditionData(*macro);
 		if (idx == 0 && macro->Conditions().size() > 1) {
 			static_cast<MacroConditionEdit *>(
 				ui->conditionsList->WidgetAt(1))
 				->SetRootNode(false);
 		}
-		SetConditionData(*macro);
 		ui->conditionsList->SetHelpMsgVisible(false);
+		MacroConditionSelectionChanged(idx);
 		break;
 	}
 	}
@@ -351,6 +354,7 @@ void MacroEdit::RemoveSegmentWidget(SegmentType type, int idx)
 		    idx < ui->actionsList->ContentLayout()->count()) {
 			ui->actionsList->Remove(idx);
 			SetActionData(*macro);
+			MacroActionSelectionChanged(-1);
 		}
 		break;
 	case SegmentType::ELSE_ACTION:
@@ -358,18 +362,20 @@ void MacroEdit::RemoveSegmentWidget(SegmentType type, int idx)
 		    idx < ui->elseActionsList->ContentLayout()->count()) {
 			ui->elseActionsList->Remove(idx);
 			SetElseActionData(*macro);
+			MacroElseActionSelectionChanged(-1);
 		}
 		break;
 	case SegmentType::CONDITION:
 		if (idx >= 0 &&
 		    idx < ui->conditionsList->ContentLayout()->count()) {
 			ui->conditionsList->Remove(idx);
+			SetConditionData(*macro);
 			if (idx == 0 && !macro->Conditions().empty()) {
 				static_cast<MacroConditionEdit *>(
 					ui->conditionsList->WidgetAt(0))
 					->SetRootNode(true);
 			}
-			SetConditionData(*macro);
+			MacroConditionSelectionChanged(-1);
 		}
 		break;
 	}
