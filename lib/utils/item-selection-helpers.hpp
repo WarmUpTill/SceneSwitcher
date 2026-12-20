@@ -100,6 +100,9 @@ signals:
 	void ItemRemoved(const QString &);
 	void ItemRenamed(const QString &oldName, const QString &name);
 
+protected:
+	virtual QString GetRemoveWarning(const QString &name) const;
+
 private:
 	FilterComboBox *_selection;
 	QPushButton *_modify;

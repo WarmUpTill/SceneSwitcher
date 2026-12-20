@@ -320,17 +320,22 @@ void VariableTable::Remove()
 		varNames << cell->text();
 	}
 
+	const auto usageWarning = GetVariableUsageWarning(varNames);
 	int varNameCount = varNames.size();
 	if (varNameCount == 1) {
 		QString deleteWarning = obs_module_text(
 			"AdvSceneSwitcher.variableTab.removeSingleVariablePopup.text");
-		if (!DisplayMessage(deleteWarning.arg(varNames.at(0)), true)) {
+		if (!DisplayMessage(deleteWarning.arg(varNames.at(0)) +
+					    usageWarning,
+				    true)) {
 			return;
 		}
 	} else {
 		QString deleteWarning = obs_module_text(
 			"AdvSceneSwitcher.variableTab.removeMultipleVariablesPopup.text");
-		if (!DisplayMessage(deleteWarning.arg(varNameCount), true)) {
+		if (!DisplayMessage(deleteWarning.arg(varNameCount) +
+					    usageWarning,
+				    true)) {
 			return;
 		}
 	}

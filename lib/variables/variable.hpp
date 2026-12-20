@@ -92,6 +92,9 @@ public:
 	VariableSelection(QWidget *parent = 0);
 	void SetVariable(const std::string &);
 	void SetVariable(const std::weak_ptr<Variable> &);
+
+protected:
+	QString GetRemoveWarning(const QString &name) const override;
 };
 
 class VariableSelectionDialog : public QDialog {
