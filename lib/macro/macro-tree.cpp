@@ -596,6 +596,25 @@ MacroTree::MacroTree(QWidget *parent) : QTreeView(parent)
 	connect(this, &QTreeView::collapsed, this, &MacroTree::SyncExpandState);
 }
 
+static std::vector<const Macro *>
+getSelectedMacroPointers(const QItemSelectionModel *selectionModel)
+{
+	std::vector<const Macro *> result;
+	if (!selectionModel) {
+		return result;
+	}
+	// The macro list might have been modified already, so avoid any model
+	// functions which access it, e.g. selectedIndexes() via flags()
+	for (const auto &range : selectionModel->selection()) {
+		for (int row = range.top(); row <= range.bottom(); row++) {
+			const auto index = range.topLeft().sibling(row, 0);
+			result.emplace_back(static_cast<const Macro *>(
+				index.internalPointer()));
+		}
+	}
+	return result;
+}
+
 void MacroTree::Reset(std::deque<std::shared_ptr<Macro>> &macros,
 		      bool highlight)
 {
@@ -603,6 +622,7 @@ void MacroTree::Reset(std::deque<std::shared_ptr<Macro>> &macros,
 
 	auto oldModel = model();
 	auto oldSelectionModel = selectionModel();
+	const auto selected = getSelectedMacroPointers(oldSelectionModel);
 	auto newModel = new MacroTreeModel(this, macros);
 	setModel(newModel);
 	if (oldSelectionModel) {
@@ -622,6 +642,42 @@ void MacroTree::Reset(std::deque<std::shared_ptr<Macro>> &macros,
 		&MacroTree::SelectionChangedHelper);
 
 	UpdateWidgets();
+	RestoreSelection(selected);
+}
+
+void MacroTree::RestoreSelection(const std::vector<const Macro *> &selected)
+{
+	if (selected.empty()) {
+		return;
+	}
+
+	auto treeModel = GetModel();
+	std::vector<std::shared_ptr<Macro>> macros;
+	for (const auto entry : selected) {
+		const auto macro =
+			treeModel->MacroAt(treeModel->IndexOf(entry));
+		if (macro && !IsInCollapsedGroup(macro.get())) {
+			macros.emplace_back(macro);
+		}
+	}
+
+	if (macros.empty()) {
+		SelectionChangedHelper({}, {});
+		return;
+	}
+	Select(macros);
+}
+
+bool MacroTree::IsInCollapsedGroup(const Macro *macro) const
+{
+	auto treeModel = GetModel();
+	for (auto group = treeModel->ParentOf(macro); group;
+	     group = treeModel->ParentOf(group)) {
+		if (group->IsCollapsed()) {
+			return true;
+		}
+	}
+	return false;
 }
 
 void MacroTree::UpdateWidgets()

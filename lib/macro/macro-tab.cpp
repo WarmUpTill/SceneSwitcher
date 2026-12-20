@@ -391,10 +391,12 @@ void AdvSceneSwitcher::ImportMacros()
 			return resolved;
 		});
 
+	RegisterMacrosImportUndoRedo(importedMacros);
+	lock.unlock();
+
 	ui->macros->Reset(GetTopLevelMacros(),
 			  GetGlobalMacroSettings()._highlightExecuted);
 	disableAddButtonHighlight();
-	RegisterMacrosImportUndoRedo(importedMacros);
 }
 
 void AdvSceneSwitcher::on_macroName_editingFinished()

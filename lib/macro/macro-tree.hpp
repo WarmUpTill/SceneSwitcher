@@ -178,6 +178,8 @@ private:
 
 	DropTarget DropTargetAt(const QPoint &pos) const;
 	bool MoveSelection(const DropTarget &target);
+	void RestoreSelection(const std::vector<const Macro *> &selected);
+	bool IsInCollapsedGroup(const Macro *macro) const;
 	void UpdateWidgets(const QModelIndex &parent);
 	void ApplyExpandState(const QModelIndex &parent);
 	void ApplyFilter(const QModelIndex &parent);
