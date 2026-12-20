@@ -26,6 +26,8 @@ void RegisterSegmentTypeChangeUndoRedo(Macro *macro,
 void RegisterSegmentRemoveUndoRedo(Macro *macro, MacroEdit::SegmentType type,
 				   int index, const std::string &segmentId,
 				   obs_data_t *segmentData, int logic);
+void RegisterSegmentMoveUndoRedo(Macro *macro, MacroEdit::SegmentType type,
+				 int from, int to);
 void RegisterMacroRenameUndoRedo(const std::string &oldName,
 				 const std::string &newName);
 void RegisterGroupCreateUndoRedo(const std::string &groupName);

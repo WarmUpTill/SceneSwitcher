@@ -21,6 +21,7 @@ public:
 	void SetControlsDisabled(bool disable) const;
 	void InsertSegmentWidget(SegmentType type, int idx);
 	void RemoveSegmentWidget(SegmentType type, int idx);
+	bool MoveSegment(SegmentType type, int from, int to);
 	void HighlightAction(int idx, QColor color = QColor(Qt::green)) const;
 	void HighlightElseAction(int idx,
 				 QColor color = QColor(Qt::green)) const;
@@ -31,9 +32,6 @@ public:
 	void SetActionData(Macro &m) const;
 	void SetElseActionData(Macro &m) const;
 	void SetConditionData(Macro &m) const;
-	void SwapActions(Macro *m, int pos1, int pos2);
-	void SwapElseActions(Macro *m, int pos1, int pos2);
-	void SwapConditions(Macro *m, int pos1, int pos2);
 	void CopyMacroSegment();
 	void PasteMacroSegment();
 	bool IsEmpty() const;
@@ -137,6 +135,7 @@ private:
 			 const std::function<void(MacroEdit *)> &maximize,
 			 const std::function<void(MacroEdit *)> &minimize,
 			 MacroSegmentList *list);
+	void ReorderSegment(SegmentType type, int to, int from);
 	void RunSegmentHighlightChecks();
 	bool ElseSectionIsVisible() const;
 

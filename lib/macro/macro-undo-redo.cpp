@@ -530,6 +530,48 @@ static void addSegmentFromData(const char *jsonData)
 	}
 }
 
+// Callback data format: {"macro": "Name", "type": N, "from": N, "to": N}
+static void moveSegmentFromData(const char *jsonData)
+{
+	OBSDataAutoRelease data = obs_data_create_from_json(jsonData);
+	if (!data) {
+		return;
+	}
+
+	const std::string macroName = obs_data_get_string(data, "macro");
+	const auto type = (SegmentType)obs_data_get_int(data, "type");
+	const int from = (int)obs_data_get_int(data, "from");
+	const int to = (int)obs_data_get_int(data, "to");
+
+	const auto macro = GetWeakMacroByName(macroName.c_str()).lock();
+	if (!macro) {
+		return;
+	}
+
+	auto *const window = AdvSceneSwitcher::window;
+	if (SettingsWindowIsOpened() && window) {
+		auto *const macroEdit = window->ui->macroEdit;
+		if (macroEdit->GetMacro() == macro) {
+			macroEdit->MoveSegment(type, from, to);
+			return;
+		}
+		macroEdit->ClearSegmentWidgetCacheFor(macro.get());
+	}
+
+	auto lock = LockContext();
+	switch (type) {
+	case SegmentType::ACTION:
+		macro->MoveAction(from, to);
+		break;
+	case SegmentType::ELSE_ACTION:
+		macro->MoveElseAction(from, to);
+		break;
+	case SegmentType::CONDITION:
+		macro->MoveCondition(from, to);
+		break;
+	}
+}
+
 // ---------------------------------------------------------------------------
 // Segment type-change undo/redo callback
 // ---------------------------------------------------------------------------
@@ -1222,6 +1264,40 @@ void RegisterMacroRenameUndoRedo(const std::string &oldName,
 	obs_frontend_add_undo_redo_action(actionName.c_str(),
 					  &renameMacroFromData,
 					  &renameMacroFromData,
+					  obs_data_get_json(undoData),
+					  obs_data_get_json(redoData), false);
+}
+
+void RegisterSegmentMoveUndoRedo(Macro *macro, SegmentType type, int from,
+				 int to)
+{
+	if (!UndoRedoEnabled()) {
+		return;
+	}
+	if (!macro) {
+		return;
+	}
+
+	const std::string macroName = macro->Name();
+
+	OBSDataAutoRelease undoData = obs_data_create();
+	obs_data_set_string(undoData, "macro", macroName.c_str());
+	obs_data_set_int(undoData, "type", (int)type);
+	obs_data_set_int(undoData, "from", to);
+	obs_data_set_int(undoData, "to", from);
+
+	OBSDataAutoRelease redoData = obs_data_create();
+	obs_data_set_string(redoData, "macro", macroName.c_str());
+	obs_data_set_int(redoData, "type", (int)type);
+	obs_data_set_int(redoData, "from", from);
+	obs_data_set_int(redoData, "to", to);
+
+	const std::string actionName =
+		fmtUndoName("AdvSceneSwitcher.undo.moveSegment",
+			    segmentTypeName(type), macroName);
+	obs_frontend_add_undo_redo_action(actionName.c_str(),
+					  &moveSegmentFromData,
+					  &moveSegmentFromData,
 					  obs_data_get_json(undoData),
 					  obs_data_get_json(redoData), false);
 }
