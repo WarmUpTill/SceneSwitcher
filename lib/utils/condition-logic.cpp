@@ -98,6 +98,17 @@ bool Logic::IsNegationType(Logic::Type type)
 	;
 }
 
+void Logic::ReplaceRoot(Type &oldRoot, Type &newRoot)
+{
+	const bool useOr = newRoot == Type::OR || newRoot == Type::OR_NOT;
+	newRoot = IsNegationType(newRoot) ? Type::ROOT_NOT : Type::ROOT_NONE;
+	if (IsNegationType(oldRoot)) {
+		oldRoot = useOr ? Type::OR_NOT : Type::AND_NOT;
+	} else {
+		oldRoot = useOr ? Type::OR : Type::AND;
+	}
+}
+
 bool Logic::IsValidSelection(bool isRootCondition) const
 {
 	if (!IsRootType() == isRootCondition) {
