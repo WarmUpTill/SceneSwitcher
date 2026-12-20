@@ -215,9 +215,11 @@ MacroActionClipboardEdit::MacroActionClipboardEdit(
 
 void MacroActionClipboardEdit::ActionChanged(int index)
 {
-	GUARD_LOADING_AND_LOCK();
-	_entryData->_action = static_cast<MacroActionClipboard::Action>(
-		_actions->itemData(index).toInt());
+	{
+		GUARD_LOADING_AND_LOCK();
+		_entryData->_action = static_cast<MacroActionClipboard::Action>(
+			_actions->itemData(index).toInt());
+	}
 
 	SetWidgetVisibility();
 }
