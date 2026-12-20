@@ -142,9 +142,11 @@ void MacroActionEdit::ActionSelectionChanged(const QString &text)
 
 	{
 		auto lock = LockContext();
+		const bool enabled = (*_entryData)->Enabled();
 		_entryData->reset();
 		*_entryData = MacroActionFactory::Create(id, macro);
 		(*_entryData)->SetIndex(idx);
+		(*_entryData)->SetEnabled(enabled);
 		(*_entryData)->PostLoad();
 		RunAndClearPostLoadSteps();
 	}
