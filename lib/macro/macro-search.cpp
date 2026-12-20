@@ -225,6 +225,16 @@ static bool stringMatches(const std::string &text)
 		QString::fromStdString(searchString), Qt::CaseInsensitive);
 }
 
+static bool nameOrParentNameMatches(const Macro *macro)
+{
+	if (stringMatches(macro->Name())) {
+		return true;
+	}
+
+	const auto parent = macro->Parent();
+	return parent && nameOrParentNameMatches(parent.get());
+}
+
 static bool segmentTypeMatches(MacroSegment *segment, bool isCondition)
 {
 	if (!segment) {
@@ -291,6 +301,12 @@ bool MacroMatchesSearchFilter(Macro *macro)
 	}
 
 	if (macro->IsGroup()) {
+		if (settings.searchType ==
+			    MacroSearchSettings::SearchType::NAME &&
+		    nameOrParentNameMatches(macro)) {
+			return true;
+		}
+
 		const auto groupEntries = GetGroupMacroEntries(macro);
 		for (const auto &entry : groupEntries) {
 			if (MacroMatchesSearchFilter(entry.get())) {
@@ -301,10 +317,8 @@ bool MacroMatchesSearchFilter(Macro *macro)
 	}
 
 	switch (settings.searchType) {
-	case MacroSearchSettings::SearchType::NAME: {
-		const auto name = macro->Name();
-		return stringMatches(name);
-	}
+	case MacroSearchSettings::SearchType::NAME:
+		return nameOrParentNameMatches(macro);
 	case MacroSearchSettings::SearchType::ALL_SEGMENTS:
 		for (const auto &condition : macro->Conditions()) {
 			if (segmentTypeMatches(condition.get(), true)) {

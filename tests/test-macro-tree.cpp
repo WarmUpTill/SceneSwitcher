@@ -908,7 +908,7 @@ TEST_CASE("Macro tree search", "[macro-tree]")
 		f.SetupSearch();
 		f.Search("2");
 		f.CheckInvariants();
-		REQUIRE(f.VisibleRows() == Names{"G1", "C2", "D2"});
+		REQUIRE(f.VisibleRows() == Names{"G1", "C2", "D2", "G2"});
 
 		f.Search("");
 		f.CheckInvariants();
@@ -1234,7 +1234,11 @@ TEST_CASE("Macro tree nested groups", "[macro-tree]")
 		f.SetupSearch();
 		f.Search("2");
 		f.CheckInvariants();
-		REQUIRE(f.VisibleRows() == Names{"G1", "G2", "B2"});
+		REQUIRE(f.VisibleRows() == Names{"G1", "G2", "A1", "B2"});
+
+		f.Search("G1");
+		f.CheckInvariants();
+		REQUIRE(f.VisibleRows() == Names{"G1", "G2", "A1", "B2", "C1"});
 	}
 }
 
