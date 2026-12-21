@@ -167,11 +167,12 @@ std::shared_ptr<Macro> FirstRunWizard::ShowWizard(QWidget *parent,
 {
 	auto wizard = new FirstRunWizard(parent);
 	wizard->exec();
+	const bool rejected = wizard->result() == QDialog::Rejected;
 	if (wasSkipped) {
-		*wasSkipped = (wizard->result() == QDialog::Rejected);
+		*wasSkipped = rejected;
 	}
 	wizard->deleteLater();
-	return wizard->_macro;
+	return rejected ? nullptr : wizard->_macro;
 }
 
 } // namespace wiz
