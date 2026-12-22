@@ -4,6 +4,7 @@
 #include "macro-helpers.hpp"
 #include "selection-helpers.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 
@@ -457,6 +458,8 @@ MacroActionAudioEdit::MacroActionAudioEdit(
 	  _volumePercent(new VariableDoubleSpinBox),
 	  _volumeDB(new VariableDoubleSpinBox),
 	  _percentDBToggle(new QPushButton),
+	  _getCurrentVolume(new QPushButton(obs_module_text(
+		  "AdvSceneSwitcher.action.audio.getCurrentValue"))),
 	  _fade(new QCheckBox),
 	  _duration(new DurationSelection(parent, false)),
 	  _rate(new VariableDoubleSpinBox),
@@ -520,6 +523,8 @@ MacroActionAudioEdit::MacroActionAudioEdit(
 		this, SLOT(VolumeDBChanged(const NumberVariable<double> &)));
 	QWidget::connect(_percentDBToggle, SIGNAL(clicked()), this,
 			 SLOT(PercentDBClicked()));
+	QWidget::connect(_getCurrentVolume, SIGNAL(clicked()), this,
+			 SLOT(GetCurrentVolumeClicked()));
 	QWidget::connect(_fade, SIGNAL(stateChanged(int)), this,
 			 SLOT(FadeChanged(int)));
 	QWidget::connect(_duration, SIGNAL(DurationChanged(const Duration &)),
@@ -545,6 +550,7 @@ MacroActionAudioEdit::MacroActionAudioEdit(
 		{"{{volume}}", _volumePercent},
 		{"{{volumeDB}}", _volumeDB},
 		{"{{percentDBToggle}}", _percentDBToggle},
+		{"{{getCurrentVolume}}", _getCurrentVolume},
 		{"{{fade}}", _fade},
 		{"{{duration}}", _duration},
 		{"{{rate}}", _rate},
@@ -589,6 +595,7 @@ void MacroActionAudioEdit::SetWidgetVisibility()
 			      _entryData->_useDb);
 	_percentDBToggle->setText(_entryData->_useDb ? "dB" : "%");
 	_percentDBToggle->setVisible(hasVolumeControl(_entryData->_action));
+	_getCurrentVolume->setVisible(hasVolumeControl(_entryData->_action));
 	_sources->setVisible(_entryData->_action !=
 			     MacroActionAudio::Action::MASTER_VOLUME);
 	_syncOffset->setVisible(_entryData->_action ==
@@ -729,6 +736,27 @@ void MacroActionAudioEdit::PercentDBClicked()
 	GUARD_LOADING_AND_LOCK();
 	_entryData->_useDb = !_entryData->_useDb;
 	SetWidgetVisibility();
+}
+
+static void setClampedFixedValue(VariableDoubleSpinBox *spinBox, double value)
+{
+	const auto fixedValue = spinBox->SpinBox();
+	spinBox->SetFixedValue(std::clamp(value, fixedValue->minimum(),
+					  fixedValue->maximum()));
+}
+
+void MacroActionAudioEdit::GetCurrentVolumeClicked()
+{
+	if (_loading || !_entryData) {
+		return;
+	}
+
+	const float volume = _entryData->GetCurrentVolume();
+	if (_entryData->_useDb) {
+		setClampedFixedValue(_volumeDB, PercentToDecibel(volume));
+	} else {
+		setClampedFixedValue(_volumePercent, volume * 100.0);
+	}
 }
 
 void MacroActionAudioEdit::VolumeChanged(const NumberVariable<double> &value)
