@@ -37,7 +37,9 @@ private:
 	void AcquireRef();
 	void ReleaseRef();
 
-	OBSSource _source;
+	// Weak so the keeper does not prevent OBS from freeing the source on
+	// scene collection cleanup or shutdown
+	OBSWeakSource _source;
 	bool _active = false;
 };
 

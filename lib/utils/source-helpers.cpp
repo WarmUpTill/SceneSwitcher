@@ -183,26 +183,34 @@ void SourceActiveKeeper::SetActive(bool active)
 
 void SourceActiveKeeper::SetSource(obs_source_t *source)
 {
-	if (_source == source) {
+	auto weakSource = OBSGetWeakRef(source);
+	if (_source == weakSource) {
 		return;
 	}
 	ReleaseRef();
-	_source = source;
+	_source = weakSource;
 	AcquireRef();
 }
 
 void SourceActiveKeeper::AcquireRef()
 {
-	if (_active && _source) {
-		obs_source_inc_active(_source);
+	if (!_active) {
+		return;
+	}
+	OBSSourceAutoRelease source = obs_weak_source_get_source(_source);
+	if (source) {
+		obs_source_inc_active(source);
 	}
 }
 
 void SourceActiveKeeper::ReleaseRef()
 {
-	if (_active && _source) {
-		obs_source_dec_active(_source);
-		_source = nullptr;
+	if (!_active) {
+		return;
+	}
+	OBSSourceAutoRelease source = obs_weak_source_get_source(_source);
+	if (source) {
+		obs_source_dec_active(source);
 	}
 }
 
