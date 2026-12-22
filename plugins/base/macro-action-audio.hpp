@@ -21,6 +21,7 @@ public:
 	static std::shared_ptr<MacroAction> Create(Macro *m);
 	std::shared_ptr<MacroAction> Copy() const;
 	void ResolveVariablesToFixedValues();
+	float GetCurrentVolume() const;
 
 	SourceSelection _audioSource;
 
@@ -61,7 +62,6 @@ private:
 	void StartFade() const;
 	void FadeVolume() const;
 	void SetVolume(float vol) const;
-	float GetCurrentVolume() const;
 	void SetFadeActive(bool value) const;
 	bool FadeActive() const;
 	std::atomic_int *GetFadeIdPtr() const;
@@ -97,6 +97,7 @@ private slots:
 	void VolumeChanged(const NumberVariable<double> &value);
 	void VolumeDBChanged(const NumberVariable<double> &value);
 	void PercentDBClicked();
+	void GetCurrentVolumeClicked();
 	void FadeChanged(int value);
 	void DurationChanged(const Duration &seconds);
 	void RateChanged(const NumberVariable<double> &value);
@@ -117,6 +118,7 @@ protected:
 	VariableDoubleSpinBox *_volumePercent;
 	VariableDoubleSpinBox *_volumeDB;
 	QPushButton *_percentDBToggle;
+	QPushButton *_getCurrentVolume;
 	QCheckBox *_fade;
 	DurationSelection *_duration;
 	VariableDoubleSpinBox *_rate;
