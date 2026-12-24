@@ -3,6 +3,7 @@
 #include "file-selection.hpp"
 #include "variable-text-edit.hpp"
 #include "regex-config.hpp"
+#include "variable-spinbox.hpp"
 
 #include <QWidget>
 #include <QComboBox>
@@ -30,6 +31,18 @@ public:
 		EXISTS,
 		IS_FILE,
 		IS_FOLDER,
+		SIZE,
+	};
+	enum class SizeComparison {
+		ABOVE,
+		EQUALS,
+		BELOW,
+	};
+	enum class SizeUnit {
+		B,
+		KB,
+		MB,
+		GB,
 	};
 	void SetCondition(Condition condition);
 	Condition GetCondition() const { return _condition; }
@@ -37,12 +50,16 @@ public:
 	StringVariable _file = obs_module_text("AdvSceneSwitcher.enterPath");
 	StringVariable _text = obs_module_text("AdvSceneSwitcher.enterText");
 	RegexConfig _regex;
+	DoubleVariable _size = 0.0;
+	SizeComparison _sizeComparison = SizeComparison::ABOVE;
+	SizeUnit _sizeUnit = SizeUnit::MB;
 
 private:
 	bool MatchFileContent(QString &filedata);
 	bool CheckFileContent();
 	bool CheckChangeContent();
 	bool CheckChangeDate();
+	bool CheckFileSize();
 	void SetupTempVars();
 
 	Condition _condition = Condition::MATCH;
@@ -83,6 +100,9 @@ private slots:
 	void PathChanged(const QString &text);
 	void MatchTextChanged();
 	void RegexChanged(const RegexConfig &);
+	void SizeChanged(const NumberVariable<double> &);
+	void SizeComparisonChanged(int index);
+	void SizeUnitChanged(int index);
 signals:
 	void HeaderInfoChanged(const QString &);
 
@@ -93,6 +113,10 @@ private:
 	FileSelection *_filePath;
 	VariableTextEdit *_matchText;
 	RegexConfigWidget *_regex;
+	QComboBox *_sizeComparison;
+	VariableDoubleSpinBox *_size;
+	QComboBox *_sizeUnit;
+	QHBoxLayout *_layout;
 	std::shared_ptr<MacroConditionFile> _entryData;
 
 	bool _loading = true;

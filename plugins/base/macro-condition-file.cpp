@@ -1,5 +1,6 @@
 #include "macro-condition-file.hpp"
 #include "layout-helpers.hpp"
+#include "math-helpers.hpp"
 #include "plugin-state-helpers.hpp"
 #include "utility.hpp"
 
@@ -90,6 +91,45 @@ static std::string GetFileSize(const std::string &path)
 	return std::to_string(info.size());
 }
 
+static double getBytesPerUnit(MacroConditionFile::SizeUnit unit)
+{
+	switch (unit) {
+	case MacroConditionFile::SizeUnit::KB:
+		return 1024.0;
+	case MacroConditionFile::SizeUnit::MB:
+		return 1024.0 * 1024.0;
+	case MacroConditionFile::SizeUnit::GB:
+		return 1024.0 * 1024.0 * 1024.0;
+	default:
+		break;
+	}
+	return 1.0;
+}
+
+bool MacroConditionFile::CheckFileSize()
+{
+	const QFileInfo info(QString::fromStdString(_file));
+	if (!info.isFile()) {
+		return false;
+	}
+
+	const auto bytes = info.size();
+	SetVariableValue(std::to_string(bytes));
+	const double size = bytes / getBytesPerUnit(_sizeUnit);
+
+	switch (_sizeComparison) {
+	case SizeComparison::ABOVE:
+		return size > _size;
+	case SizeComparison::EQUALS:
+		return DoubleEquals(size, _size, 0.005);
+	case SizeComparison::BELOW:
+		return size < _size;
+	default:
+		break;
+	}
+	return false;
+}
+
 void MacroConditionFile::SetupTempVars()
 {
 	MacroCondition::SetupTempVars();
@@ -168,6 +208,9 @@ bool MacroConditionFile::CheckCondition()
 		ret = info.exists();
 		break;
 	}
+	case Condition::SIZE:
+		ret = CheckFileSize();
+		break;
 	default:
 		break;
 	}
@@ -207,6 +250,10 @@ bool MacroConditionFile::Save(obs_data_t *obj) const
 	_regex.Save(obj);
 	_file.Save(obj, "file");
 	_text.Save(obj, "text");
+	_size.Save(obj, "size");
+	obs_data_set_int(obj, "sizeComparison",
+			 static_cast<int>(_sizeComparison));
+	obs_data_set_int(obj, "sizeUnit", static_cast<int>(_sizeUnit));
 	obs_data_set_int(obj, "condition", static_cast<int>(_condition));
 	return true;
 }
@@ -217,6 +264,12 @@ bool MacroConditionFile::Load(obs_data_t *obj)
 	_regex.Load(obj);
 	_file.Load(obj, "file");
 	_text.Load(obj, "text");
+	_size.Load(obj, "size");
+	_sizeComparison = static_cast<SizeComparison>(
+		obs_data_get_int(obj, "sizeComparison"));
+	obs_data_set_default_int(obj, "sizeUnit",
+				 static_cast<int>(SizeUnit::MB));
+	_sizeUnit = static_cast<SizeUnit>(obs_data_get_int(obj, "sizeUnit"));
 	SetCondition(
 		static_cast<Condition>(obs_data_get_int(obj, "condition")));
 	return true;
@@ -241,6 +294,30 @@ static void populateConditions(QComboBox *list)
 		obs_module_text("AdvSceneSwitcher.condition.file.type.isFile"));
 	list->addItem(obs_module_text(
 		"AdvSceneSwitcher.condition.file.type.isFolder"));
+	list->addItem(
+		obs_module_text("AdvSceneSwitcher.condition.file.type.size"));
+}
+
+static void populateSizeComparisons(QComboBox *list)
+{
+	list->addItem(
+		obs_module_text("AdvSceneSwitcher.condition.file.size.above"));
+	list->addItem(
+		obs_module_text("AdvSceneSwitcher.condition.file.size.equals"));
+	list->addItem(
+		obs_module_text("AdvSceneSwitcher.condition.file.size.below"));
+}
+
+static void populateSizeUnits(QComboBox *list)
+{
+	list->addItem(
+		obs_module_text("AdvSceneSwitcher.condition.file.size.unit.b"));
+	list->addItem(obs_module_text(
+		"AdvSceneSwitcher.condition.file.size.unit.kb"));
+	list->addItem(obs_module_text(
+		"AdvSceneSwitcher.condition.file.size.unit.mb"));
+	list->addItem(obs_module_text(
+		"AdvSceneSwitcher.condition.file.size.unit.gb"));
 }
 
 MacroConditionFileEdit::MacroConditionFileEdit(
@@ -249,9 +326,17 @@ MacroConditionFileEdit::MacroConditionFileEdit(
 	  _conditions(new QComboBox()),
 	  _filePath(new FileSelection()),
 	  _matchText(new VariableTextEdit(this)),
-	  _regex(new RegexConfigWidget(parent))
+	  _regex(new RegexConfigWidget(parent)),
+	  _sizeComparison(new QComboBox()),
+	  _size(new VariableDoubleSpinBox()),
+	  _sizeUnit(new QComboBox()),
+	  _layout(new QHBoxLayout())
 {
+	_size->setMaximum(999999999999);
+
 	populateConditions(_conditions);
+	populateSizeComparisons(_sizeComparison);
+	populateSizeUnits(_sizeUnit);
 
 	QWidget::connect(_conditions, SIGNAL(currentIndexChanged(int)), this,
 			 SLOT(ConditionChanged(int)));
@@ -262,17 +347,31 @@ MacroConditionFileEdit::MacroConditionFileEdit(
 	QWidget::connect(_regex,
 			 SIGNAL(RegexConfigChanged(const RegexConfig &)), this,
 			 SLOT(RegexChanged(const RegexConfig &)));
+	QWidget::connect(
+		_size,
+		SIGNAL(NumberVariableChanged(const NumberVariable<double> &)),
+		this, SLOT(SizeChanged(const NumberVariable<double> &)));
+	QWidget::connect(_sizeComparison, SIGNAL(currentIndexChanged(int)),
+			 this, SLOT(SizeComparisonChanged(int)));
+	QWidget::connect(_sizeUnit, SIGNAL(currentIndexChanged(int)), this,
+			 SLOT(SizeUnitChanged(int)));
 
-	auto widgetLayout = new QHBoxLayout;
-	widgetLayout->setContentsMargins(0, 0, 0, 0);
+	_layout->setContentsMargins(0, 0, 0, 0);
 	PlaceWidgets(obs_module_text("AdvSceneSwitcher.condition.file.layout"),
-		     widgetLayout,
+		     _layout,
 		     {{"{{conditions}}", _conditions},
 		      {"{{filePath}}", _filePath},
-		      {"{{regex}}", _regex}});
+		      {"{{regex}}", _regex}},
+		     false);
+	PlaceWidgets(
+		obs_module_text("AdvSceneSwitcher.condition.file.layout.size"),
+		_layout,
+		{{"{{sizeComparison}}", _sizeComparison},
+		 {"{{size}}", _size},
+		 {"{{sizeUnit}}", _sizeUnit}});
 
 	auto layout = new QVBoxLayout;
-	layout->addLayout(widgetLayout);
+	layout->addLayout(_layout);
 	layout->addWidget(_matchText);
 
 	setLayout(layout);
@@ -293,6 +392,10 @@ void MacroConditionFileEdit::UpdateEntryData()
 	_filePath->SetPath(_entryData->_file);
 	_matchText->setPlainText(_entryData->_text);
 	_regex->SetRegexConfig(_entryData->_regex);
+	_sizeComparison->setCurrentIndex(
+		static_cast<int>(_entryData->_sizeComparison));
+	_size->SetValue(_entryData->_size);
+	_sizeUnit->setCurrentIndex(static_cast<int>(_entryData->_sizeUnit));
 
 	SetWidgetVisibility();
 }
@@ -330,6 +433,26 @@ void MacroConditionFileEdit::RegexChanged(const RegexConfig &conf)
 	updateGeometry();
 }
 
+void MacroConditionFileEdit::SizeChanged(const NumberVariable<double> &value)
+{
+	GUARD_LOADING_AND_LOCK();
+	_entryData->_size = value;
+}
+
+void MacroConditionFileEdit::SizeComparisonChanged(int index)
+{
+	GUARD_LOADING_AND_LOCK();
+	_entryData->_sizeComparison =
+		static_cast<MacroConditionFile::SizeComparison>(index);
+}
+
+void MacroConditionFileEdit::SizeUnitChanged(int index)
+{
+	GUARD_LOADING_AND_LOCK();
+	_entryData->_sizeUnit =
+		static_cast<MacroConditionFile::SizeUnit>(index);
+}
+
 void MacroConditionFileEdit::SetWidgetVisibility()
 {
 	if (!_entryData) {
@@ -340,6 +463,18 @@ void MacroConditionFileEdit::SetWidgetVisibility()
 			       MacroConditionFile::Condition::MATCH);
 	_regex->setVisible(_entryData->GetCondition() ==
 			   MacroConditionFile::Condition::MATCH);
+
+	const bool isSizeCheck = _entryData->GetCondition() ==
+				 MacroConditionFile::Condition::SIZE;
+	_sizeComparison->setVisible(isSizeCheck);
+	_size->setVisible(isSizeCheck);
+	_sizeUnit->setVisible(isSizeCheck);
+
+	if (isSizeCheck) {
+		RemoveStretchIfPresent(_layout);
+	} else {
+		AddStretchIfNecessary(_layout);
+	}
 
 	adjustSize();
 	updateGeometry();

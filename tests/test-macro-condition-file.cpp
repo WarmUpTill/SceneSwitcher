@@ -7,6 +7,8 @@
 #include <QTemporaryDir>
 #include <QTextStream>
 
+#include <obs.hpp>
+
 using advss::MacroConditionFile;
 
 // Write (or overwrite) a file with the given content.
@@ -18,6 +20,26 @@ static void writeFile(const QString &path, const QString &content)
 		return;
 	}
 	QTextStream(&f) << content;
+}
+
+static void writeBytes(const QString &path, int count)
+{
+	QFile f(path);
+	REQUIRE(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+	REQUIRE(f.write(QByteArray(count, 'x')) == count);
+}
+
+static bool checkSize(const QString &path,
+		      MacroConditionFile::SizeComparison comparison,
+		      double size, MacroConditionFile::SizeUnit unit)
+{
+	MacroConditionFile cond(nullptr);
+	cond.SetCondition(MacroConditionFile::Condition::SIZE);
+	cond._file = path.toStdString();
+	cond._sizeComparison = comparison;
+	cond._size = size;
+	cond._sizeUnit = unit;
+	return cond.CheckCondition();
 }
 
 // ---------------------------------------------------------------------------
@@ -327,4 +349,113 @@ TEST_CASE("IS_FOLDER: returns false for a regular file",
 	cond._file = path.toStdString();
 
 	REQUIRE_FALSE(cond.CheckCondition());
+}
+
+// ---------------------------------------------------------------------------
+// SIZE
+// ---------------------------------------------------------------------------
+
+using Comparison = MacroConditionFile::SizeComparison;
+using Unit = MacroConditionFile::SizeUnit;
+
+TEST_CASE("SIZE: compares file size in bytes", "[macro-condition-file]")
+{
+	QTemporaryDir dir;
+	QString path = dir.filePath("test.bin");
+	writeBytes(path, 100);
+
+	REQUIRE(checkSize(path, Comparison::ABOVE, 99, Unit::B));
+	REQUIRE_FALSE(checkSize(path, Comparison::ABOVE, 100, Unit::B));
+	REQUIRE_FALSE(checkSize(path, Comparison::ABOVE, 101, Unit::B));
+
+	REQUIRE_FALSE(checkSize(path, Comparison::EQUALS, 99, Unit::B));
+	REQUIRE(checkSize(path, Comparison::EQUALS, 100, Unit::B));
+	REQUIRE_FALSE(checkSize(path, Comparison::EQUALS, 101, Unit::B));
+
+	REQUIRE_FALSE(checkSize(path, Comparison::BELOW, 99, Unit::B));
+	REQUIRE_FALSE(checkSize(path, Comparison::BELOW, 100, Unit::B));
+	REQUIRE(checkSize(path, Comparison::BELOW, 101, Unit::B));
+}
+
+TEST_CASE("SIZE: converts units", "[macro-condition-file]")
+{
+	QTemporaryDir dir;
+	QString path = dir.filePath("test.bin");
+
+	writeBytes(path, 2048);
+	REQUIRE(checkSize(path, Comparison::EQUALS, 2, Unit::KB));
+
+	writeBytes(path, 1536 * 1024);
+	REQUIRE(checkSize(path, Comparison::EQUALS, 1.5, Unit::MB));
+	REQUIRE(checkSize(path, Comparison::ABOVE, 1, Unit::MB));
+	REQUIRE(checkSize(path, Comparison::BELOW, 1, Unit::GB));
+	REQUIRE(checkSize(path, Comparison::ABOVE, 0.001, Unit::GB));
+}
+
+TEST_CASE("SIZE: empty file has size zero", "[macro-condition-file]")
+{
+	QTemporaryDir dir;
+	QString path = dir.filePath("test.bin");
+	writeBytes(path, 0);
+
+	REQUIRE(checkSize(path, Comparison::EQUALS, 0, Unit::B));
+}
+
+TEST_CASE("SIZE: returns false for missing files and directories",
+	  "[macro-condition-file]")
+{
+	QTemporaryDir dir;
+	for (const auto &path : {dir.path(), dir.filePath("missing")}) {
+		REQUIRE_FALSE(checkSize(path, Comparison::ABOVE, -1, Unit::B));
+		REQUIRE_FALSE(checkSize(path, Comparison::EQUALS, 0, Unit::B));
+		REQUIRE_FALSE(
+			checkSize(path, Comparison::BELOW, 100, Unit::GB));
+	}
+}
+
+TEST_CASE("SIZE: detects growing file", "[macro-condition-file]")
+{
+	QTemporaryDir dir;
+	QString path = dir.filePath("test.bin");
+	writeBytes(path, 10);
+
+	MacroConditionFile cond(nullptr);
+	cond.SetCondition(MacroConditionFile::Condition::SIZE);
+	cond._file = path.toStdString();
+	cond._size = 50;
+	cond._sizeUnit = Unit::B;
+
+	REQUIRE_FALSE(cond.CheckCondition());
+	writeBytes(path, 100);
+	REQUIRE(cond.CheckCondition());
+}
+
+TEST_CASE("SIZE: settings are saved and loaded", "[macro-condition-file]")
+{
+	MacroConditionFile cond(nullptr);
+	cond.SetCondition(MacroConditionFile::Condition::SIZE);
+	cond._size = 12.5;
+	cond._sizeComparison = Comparison::BELOW;
+	cond._sizeUnit = Unit::B;
+
+	OBSDataAutoRelease data = obs_data_create();
+	cond.Save(data);
+
+	MacroConditionFile loaded(nullptr);
+	loaded.Load(data);
+	REQUIRE(loaded.GetCondition() == MacroConditionFile::Condition::SIZE);
+	REQUIRE(loaded._size.GetValue() == 12.5);
+	REQUIRE(loaded._sizeComparison == Comparison::BELOW);
+	REQUIRE(loaded._sizeUnit == Unit::B);
+}
+
+TEST_CASE("SIZE: loading old settings uses defaults", "[macro-condition-file]")
+{
+	OBSDataAutoRelease data = obs_data_create();
+
+	MacroConditionFile cond(nullptr);
+	cond.Load(data);
+	REQUIRE(cond._size.GetValue() == 0.0);
+	REQUIRE(cond._sizeComparison == Comparison::ABOVE);
+	REQUIRE(cond._sizeUnit == Unit::MB);
 }
