@@ -34,7 +34,8 @@ public:
 		dialogCount = 0;
 		FilterComboBox::SetFilterBehaviourEnabled(filter);
 		_items = {std::make_shared<Item>("a"),
-			  std::make_shared<Item>("b")};
+			  std::make_shared<Item>("b"),
+			  std::make_shared<Item>("d")};
 		_selection = std::make_unique<ItemSelection>(_items, createItem,
 							     askForSettings);
 		QObject::connect(_selection.get(),
@@ -120,6 +121,17 @@ TEST_CASE("Item selection add entry", "[item-selection]")
 		f.SelectAddEntry();
 		f.RequireSelected("new");
 	}
+}
+
+TEST_CASE("Item selection keeps selected item if other item is removed",
+	  "[item-selection]")
+{
+	const bool filter = GENERATE(false, true);
+	SelectionFixture f(filter);
+	f.Selection().SetItem("d");
+	QMetaObject::invokeMethod(&f.Selection(), "RemoveItem",
+				  Q_ARG(QString, "a"));
+	f.RequireSelected("d");
 }
 
 TEST_CASE("Item selection cancel add after typing", "[item-selection]")

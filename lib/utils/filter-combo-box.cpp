@@ -76,6 +76,10 @@ void FilterComboBox::setCurrentText(const QString &text)
 {
 	if (_filteringEnabled) {
 		lineEdit()->setText(text);
+
+		// QComboBox::setCurrentText() keeps the old index if editable
+		const QSignalBlocker b(this);
+		setCurrentIndex(findText(text));
 	}
 	QComboBox::setCurrentText(text);
 }
