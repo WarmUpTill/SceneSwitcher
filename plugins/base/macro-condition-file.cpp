@@ -81,6 +81,15 @@ bool MacroConditionFile::CheckChangeDate()
 	return dateChanged;
 }
 
+static std::string GetFileSize(const std::string &path)
+{
+	const QFileInfo info(QString::fromStdString(path));
+	if (!info.isFile()) {
+		return "";
+	}
+	return std::to_string(info.size());
+}
+
 void MacroConditionFile::SetupTempVars()
 {
 	MacroCondition::SetupTempVars();
@@ -125,6 +134,10 @@ void MacroConditionFile::SetupTempVars()
 	AddTempvar("isAbsolutePath",
 		   obs_module_text(
 			   "AdvSceneSwitcher.tempVar.file.isAbsolutePath"));
+	AddTempvar("size",
+		   obs_module_text("AdvSceneSwitcher.tempVar.file.size"),
+		   obs_module_text(
+			   "AdvSceneSwitcher.tempVar.file.size.description"));
 }
 
 bool MacroConditionFile::CheckCondition()
@@ -180,6 +193,7 @@ bool MacroConditionFile::CheckCondition()
 	SetTempVarValue("absoluteFilePath", _absoluteFilePath);
 	SetTempVarValue("absolutePath", _absolutePath);
 	SetTempVarValue("isAbsolutePath", _isAbsolutePath);
+	SetTempVarValue("size", [this]() { return GetFileSize(_file); });
 
 	if (GetVariableValue().empty()) {
 		SetVariableValue(ret ? "true" : "false");
