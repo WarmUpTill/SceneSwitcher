@@ -35,12 +35,14 @@ private slots:
 
 private:
 	void UpdateUsage();
+	void ClearSearchIfVariableIsHidden(const QString &name);
 
 	QLineEdit *_searchField;
 	QPushButton *_clear;
 	QComboBox *_searchType;
 	RegexConfigWidget *_regexWidget;
 	QCheckBox *_addDock;
+	QLabel *_noMatch;
 
 	Settings &_settings;
 };

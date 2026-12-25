@@ -114,8 +114,24 @@ void VariableTable::Add()
 		variables.emplace_back(newVariable);
 	}
 
-	VariableSignalManager::Instance()->Add(
-		QString::fromStdString(newVariable->Name()));
+	const auto name = QString::fromStdString(newVariable->Name());
+	VariableSignalManager::Instance()->Add(name);
+	ClearSearchIfVariableIsHidden(name);
+}
+
+void VariableTable::ClearSearchIfVariableIsHidden(const QString &name)
+{
+	for (int row = 0; row < Table()->rowCount(); ++row) {
+		const auto item = Table()->item(row, 0);
+		if (!item || item->text() != name) {
+			continue;
+		}
+		if (Table()->isRowHidden(row)) {
+			_searchField->clear();
+			Table()->scrollToItem(item);
+		}
+		return;
+	}
 }
 
 static QString formatSaveActionText(Variable *variable)
@@ -391,6 +407,7 @@ void VariableTable::Filter()
 			Qt::CaseInsensitive);
 	};
 
+	bool anyMatch = false;
 	for (int row = 0; row < Table()->rowCount(); ++row) {
 		bool match = false;
 
@@ -410,7 +427,10 @@ void VariableTable::Filter()
 		}
 
 		Table()->setRowHidden(row, !match);
+		anyMatch |= match;
 	}
+
+	_noMatch->setVisible(Table()->rowCount() > 0 && !anyMatch);
 }
 
 VariableTable::VariableTable(Settings &settings, QWidget *parent)
@@ -440,6 +460,8 @@ VariableTable::VariableTable(Settings &settings, QWidget *parent)
 	  _regexWidget(new RegexConfigWidget(this)),
 	  _addDock(new QCheckBox(
 		  obs_module_text("AdvSceneSwitcher.variableTab.addDock"))),
+	  _noMatch(new QLabel(obs_module_text(
+		  "AdvSceneSwitcher.variableTab.search.noMatch"))),
 	  _settings(settings)
 {
 	_clear->setMaximumWidth(22);
@@ -519,11 +541,13 @@ VariableTable::VariableTable(Settings &settings, QWidget *parent)
 			SetHelpVisible(false);
 			HighlightAddButton(false);
 			UpdateUsage();
+			Filter();
 		});
 	QWidget::connect(VariableSignalManager::Instance(),
 			 &VariableSignalManager::Remove, this,
 			 [this](const QString &name) {
 				 RemoveItemTableRow(Table(), name);
+				 Filter();
 				 if (Table()->rowCount() == 0) {
 					 SetHelpVisible(true);
 					 HighlightAddButton(true);
@@ -553,7 +577,11 @@ VariableTable::VariableTable(Settings &settings, QWidget *parent)
 	searchLayout->addWidget(_addDock);
 	qobject_cast<QVBoxLayout *>(layout())->insertLayout(0, searchLayout);
 
+	auto noMatchLayout = new QVBoxLayout(Table()->viewport());
+	noMatchLayout->addWidget(_noMatch, 0, Qt::AlignCenter);
+
 	SetHelpVisible(GetVariables().empty());
+	Filter();
 }
 
 void VariableTable::UpdateUsage()
