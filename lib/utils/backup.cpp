@@ -38,6 +38,8 @@ static void showBackupDialogs(const QString &json)
 
 	QFile file(path);
 	if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+		(void)DisplayMessage(obs_module_text(
+			"AdvSceneSwitcher.generalTab.saveOrLoadsettings.exportFail"));
 		return;
 	}
 	auto out = QTextStream(&file);
