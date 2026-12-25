@@ -3,10 +3,14 @@
 #include "macro-export-extensions.hpp"
 #include "macro-import-prompts-dialog.hpp"
 #include "obs-module-helper.hpp"
+#include "path-helpers.hpp"
 #include "section.hpp"
+#include "ui-helpers.hpp"
 
 #include <obs.hpp>
+#include <QClipboard>
 #include <QDialogButtonBox>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLayout>
@@ -298,6 +302,25 @@ QWidget *MacroExportImportDialog::BuildExtensionWidget()
 // Constructor
 // ---------------------------------------------------------------------------
 
+static QPushButton *createCopyButton(QPlainTextEdit *textEdit)
+{
+	const QString toolTip = obs_module_text(
+		"AdvSceneSwitcher.macroTab.export.copyToClipboard");
+	const auto iconPath = GetDataFilePath("res/images/" +
+					      GetThemeTypeName() + "Copy.svg");
+
+	auto button = new QPushButton();
+	button->setMaximumWidth(22);
+	button->setToolTip(toolTip);
+	button->setAccessibleName(toolTip);
+	SetButtonIcon(button, iconPath.c_str());
+	QWidget::connect(button, &QPushButton::clicked, textEdit, [textEdit]() {
+		textEdit->selectAll();
+		QGuiApplication::clipboard()->setText(textEdit->toPlainText());
+	});
+	return button;
+}
+
 MacroExportImportDialog::MacroExportImportDialog(
 	Type type, const QString &baseJson,
 	const std::vector<std::shared_ptr<Macro>> &macros)
@@ -360,6 +383,14 @@ MacroExportImportDialog::MacroExportImportDialog(
 	connect(_editImportPrompts, &QPushButton::clicked, this,
 		&MacroExportImportDialog::EditImportPrompts);
 
+	auto textOptionsLayout = new QHBoxLayout();
+	textOptionsLayout->addWidget(_usePlainText);
+	textOptionsLayout->addStretch();
+	if (type == Type::EXPORT_MACRO) {
+		textOptionsLayout->addWidget(
+			createCopyButton(_importExportString));
+	}
+
 	auto layout = new QVBoxLayout(this);
 
 	if (type == Type::EXPORT_MACRO && !GetMacroExportExtensions().empty()) {
@@ -372,7 +403,7 @@ MacroExportImportDialog::MacroExportImportDialog(
 		textLayout->setContentsMargins(0, 0, 0, 0);
 		textLayout->addWidget(label);
 		textLayout->addWidget(_importExportString);
-		textLayout->addWidget(_usePlainText);
+		textLayout->addLayout(textOptionsLayout);
 		splitter->addWidget(textWidget);
 		splitter->addWidget(BuildExtensionWidget());
 		splitter->setStretchFactor(0, 1);
@@ -383,7 +414,7 @@ MacroExportImportDialog::MacroExportImportDialog(
 		layout->addWidget(label);
 		layout->addWidget(_importExportString);
 		layout->addWidget(_importError);
-		layout->addWidget(_usePlainText);
+		layout->addLayout(textOptionsLayout);
 		layout->addWidget(_editImportPrompts);
 	}
 
