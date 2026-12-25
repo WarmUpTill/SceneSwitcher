@@ -168,6 +168,7 @@ TEST_CASE("Item selection add entry", "[item-selection]")
 		f.Selection().SetItem("b");
 		acceptDialog = true;
 		f.SelectAddEntry();
+		REQUIRE(dialogCount == 1);
 		f.RequireSelected("new");
 	}
 }
@@ -181,6 +182,33 @@ TEST_CASE("Item selection keeps selected item if other item is removed",
 	QMetaObject::invokeMethod(&f.Selection(), "RemoveItem",
 				  Q_ARG(QString, "a"));
 	f.RequireSelected("d");
+}
+
+TEST_CASE("Item selection inserts new items in sorted order",
+	  "[item-selection]")
+{
+	SelectionFixture f(GENERATE(false, true));
+	f.Selection().SetItem("b");
+	for (const auto name : {"c", "e", "0", "c"}) {
+		QMetaObject::invokeMethod(&f.Selection(), "AddItem",
+					  Q_ARG(QString, name));
+	}
+
+	QStringList entries;
+	for (int i = 0; i < f.List()->count() - 2; i++) {
+		entries << f.List()->itemText(i);
+	}
+	REQUIRE(entries == QStringList{"0", "a", "b", "c", "d", "e"});
+	f.RequireSelected("b");
+}
+
+TEST_CASE("Item selection adds first item above the separator",
+	  "[item-selection]")
+{
+	std::deque<std::shared_ptr<Item>> items;
+	ItemSelection selection(items, createItem, askForSettings);
+	QMetaObject::invokeMethod(&selection, "AddItem", Q_ARG(QString, "a"));
+	REQUIRE(selection.findChild<QComboBox *>()->itemText(0) == "a");
 }
 
 TEST_CASE("Item selection modify button is only enabled for selected items",

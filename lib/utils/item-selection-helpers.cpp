@@ -246,9 +246,20 @@ void ItemSelection::RenameItem(const QString &oldName, const QString &name)
 
 void ItemSelection::AddItem(const QString &name)
 {
-	if (_selection->findText(name) == -1) {
-		_selection->insertItem(1, name);
+	if (_selection->findText(name) != -1) {
+		return;
 	}
+
+	// The last two entries are the separator and the "add new" entry
+	const int itemCount = _selection->count() - 2;
+	int idx = 0;
+	while (idx < itemCount && _selection->itemText(idx) < name) {
+		idx++;
+	}
+
+	// Older Qt versions emit currentTextChanged() if the current index moves
+	const QSignalBlocker b(_selection);
+	_selection->insertItem(idx, name);
 }
 
 void ItemSelection::RemoveItem()
