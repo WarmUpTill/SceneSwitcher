@@ -8,6 +8,7 @@
 #include <QApplication>
 #include <QDialog>
 #include <QLineEdit>
+#include <QPushButton>
 #include <QTimer>
 
 #include <memory>
@@ -60,12 +61,17 @@ public:
 
 	ItemSelection &Selection() { return *_selection; }
 	QComboBox *List() { return _selection->findChild<QComboBox *>(); }
+	QPushButton *ModifyButton()
+	{
+		return _selection->findChild<QPushButton *>();
+	}
 	void SelectAddEntry() { List()->setCurrentIndex(List()->count() - 1); }
 
 	void RequireSelected(const std::string &name)
 	{
 		REQUIRE(List()->currentText().toStdString() == name);
 		REQUIRE(_reported == name);
+		REQUIRE(ModifyButton()->isEnabled() == !name.empty());
 	}
 
 private:
@@ -75,22 +81,24 @@ private:
 };
 
 // Enters the given names one after another and cancels the dialog afterwards
-void answerNameDialogs(QStringList names, QStringList &initialTexts)
+void answerNameDialogs(QObject *context, QStringList names,
+		       QStringList &initialTexts)
 {
-	QTimer::singleShot(0, [names, &initialTexts]() mutable {
-		auto dialog = qobject_cast<QDialog *>(
-			QApplication::activeModalWidget());
-		REQUIRE(dialog);
-		auto lineEdit = dialog->findChild<QLineEdit *>();
-		initialTexts << lineEdit->text();
-		if (names.empty()) {
-			dialog->reject();
-			return;
-		}
-		lineEdit->setText(names.takeFirst());
-		answerNameDialogs(names, initialTexts);
-		dialog->accept();
-	});
+	QTimer::singleShot(
+		0, context, [context, names, &initialTexts]() mutable {
+			auto dialog = qobject_cast<QDialog *>(
+				QApplication::activeModalWidget());
+			REQUIRE(dialog);
+			auto lineEdit = dialog->findChild<QLineEdit *>();
+			initialTexts << lineEdit->text();
+			if (names.empty()) {
+				dialog->reject();
+				return;
+			}
+			lineEdit->setText(names.takeFirst());
+			answerNameDialogs(context, names, initialTexts);
+			dialog->accept();
+		});
 }
 
 QStringList renameSelectedItem(ItemSelection &selection,
@@ -102,7 +110,7 @@ QStringList renameSelectedItem(ItemSelection &selection,
 	QObject::connect(&action, SIGNAL(triggered()), &selection,
 			 SLOT(RenameItem()));
 	QStringList initialTexts;
-	answerNameDialogs(names, initialTexts);
+	answerNameDialogs(&action, names, initialTexts);
 	action.trigger();
 	return initialTexts;
 }
@@ -173,6 +181,31 @@ TEST_CASE("Item selection keeps selected item if other item is removed",
 	QMetaObject::invokeMethod(&f.Selection(), "RemoveItem",
 				  Q_ARG(QString, "a"));
 	f.RequireSelected("d");
+}
+
+TEST_CASE("Item selection modify button is only enabled for selected items",
+	  "[item-selection]")
+{
+	SelectionFixture f(GENERATE(false, true));
+	f.Selection().SetItem("");
+	REQUIRE_FALSE(f.ModifyButton()->isEnabled());
+
+	f.Selection().SetItem("b");
+	REQUIRE(f.ModifyButton()->isEnabled());
+
+	QObject::connect(&f.Selection(), &ItemSelection::ItemRenamed,
+			 [&f](const QString &oldName, const QString &name) {
+				 QMetaObject::invokeMethod(
+					 &f.Selection(), "RenameItem",
+					 Q_ARG(QString, oldName),
+					 Q_ARG(QString, name));
+			 });
+	renameSelectedItem(f.Selection(), {"c"});
+	f.RequireSelected("c");
+
+	QMetaObject::invokeMethod(&f.Selection(), "RemoveItem",
+				  Q_ARG(QString, "c"));
+	f.RequireSelected("");
 }
 
 TEST_CASE("Item selection rename asks again for invalid names",

@@ -104,6 +104,7 @@ protected:
 	virtual QString GetRemoveWarning(const QString &name) const;
 
 private:
+	void UpdateModifyButton();
 	bool AskForNewName(const std::string &oldName, std::string &name);
 
 	FilterComboBox *_selection;

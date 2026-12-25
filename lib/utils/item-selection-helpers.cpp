@@ -89,6 +89,12 @@ ItemSelection::ItemSelection(std::deque<std::shared_ptr<Item>> &items,
 	_selection->model()->sort(0);
 	_selection->insertSeparator(_selection->count());
 	_selection->addItem(obs_module_text(_addStr.data()));
+	UpdateModifyButton();
+}
+
+void ItemSelection::UpdateModifyButton()
+{
+	_modify->setEnabled(!!GetCurrentItem());
 }
 
 void ItemSelection::SetItem(const std::string &item)
@@ -102,6 +108,7 @@ void ItemSelection::SetItem(const std::string &item)
 	} else {
 		_selection->setCurrentIndex(-1);
 	}
+	UpdateModifyButton();
 }
 
 void ItemSelection::ShowRenameContextMenu(bool value)
@@ -122,10 +129,12 @@ void ItemSelection::ChangeSelection(const QString &sel)
 		const QString name = QString::fromStdString(item->_name);
 		AddItem(name);
 		_selection->setCurrentText(name);
+		UpdateModifyButton();
 		emit ItemAdded(name);
 		emit SelectionChanged(name);
 		return;
 	}
+	UpdateModifyButton();
 	auto item = GetCurrentItem();
 	const bool isPartialFilterText = !item && !sel.isEmpty();
 	if (!isPartialFilterText) {
@@ -232,6 +241,7 @@ void ItemSelection::RenameItem(const QString &oldName, const QString &name)
 	if (oldName == currentText) {
 		SetItem(name.toStdString());
 	}
+	UpdateModifyButton();
 }
 
 void ItemSelection::AddItem(const QString &name)
