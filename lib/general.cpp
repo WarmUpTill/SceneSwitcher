@@ -377,11 +377,6 @@ void AdvSceneSwitcher::on_exportSettings_clicked()
 
 void AdvSceneSwitcher::on_importSettings_clicked()
 {
-	// Scene switcher could be stuck in a sequence
-	// so it needs to be stopped before importing new settings
-	bool start = !switcher->stop;
-	switcher->Stop();
-
 	auto basePath = FileSelection::ValidPathOrDesktop(
 		QString::fromStdString(switcher->lastImportPath));
 	QString path = QFileDialog::getOpenFileName(
@@ -408,6 +403,11 @@ void AdvSceneSwitcher::on_importSettings_clicked()
 			"AdvSceneSwitcher.generalTab.saveOrLoadsettings.loadFail"));
 		return;
 	}
+
+	// Scene switcher could be stuck in a sequence
+	// so it needs to be stopped before importing new settings
+	bool start = !switcher->stop;
+	switcher->Stop();
 
 	// We have to make sure to that no macro is currently being edited while
 	// the new settings are loaded
