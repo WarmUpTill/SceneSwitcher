@@ -69,7 +69,7 @@ MacroTreeItem::MacroTreeItem(MacroTree *tree, std::shared_ptr<Macro> macroItem,
 #ifdef __APPLE__
 		_expand->setAttribute(Qt::WA_LayoutUsesWidgetRect);
 #endif
-		_expand->setChecked(_macro->IsCollapsed());
+		_expand->setChecked(!_tree->IsGroupExpanded(_macro));
 		connect(_expand, &QCheckBox::toggled, this,
 			&MacroTreeItem::ExpandClicked);
 		_boxLayout->addWidget(_expand);
@@ -114,7 +114,7 @@ void MacroTreeItem::UpdateExpandState()
 		return;
 	}
 	const QSignalBlocker blocker(_expand);
-	_expand->setChecked(_macro->IsCollapsed());
+	_expand->setChecked(!_tree->IsGroupExpanded(_macro));
 }
 
 bool MacroTreeItem::event(QEvent *event)
@@ -642,6 +642,7 @@ void MacroTree::Reset(std::deque<std::shared_ptr<Macro>> &macros,
 	connect(selectionModel(), &QItemSelectionModel::selectionChanged, this,
 		&MacroTree::SelectionChangedHelper);
 
+	ExpandGroupsWithSearchMatches();
 	UpdateWidgets();
 	RestoreSelection(selected);
 }
@@ -672,9 +673,9 @@ void MacroTree::RestoreSelection(const std::vector<const Macro *> &selected)
 bool MacroTree::IsInCollapsedGroup(const Macro *macro) const
 {
 	auto treeModel = GetModel();
-	for (auto group = treeModel->ParentOf(macro); group;
-	     group = treeModel->ParentOf(group)) {
-		if (group->IsCollapsed()) {
+	for (auto group = treeModel->IndexOf(macro).parent(); group.isValid();
+	     group = group.parent()) {
+		if (!IsGroupExpanded(treeModel->MacroAt(group))) {
 			return true;
 		}
 	}
@@ -704,6 +705,31 @@ void MacroTree::UpdateWidgets(const QModelIndex &parent)
 	}
 }
 
+void MacroTree::ExpandGroupsWithSearchMatches()
+{
+	decltype(_expandedBySearch) groups;
+	for (const auto &macro : GetTopLevelMacros()) {
+		if (macro->IsGroup() && macro->IsCollapsed() &&
+		    GroupContainsSearchMatch(macro.get())) {
+			groups.insert(macro);
+		}
+	}
+
+	// Collapsing the groups again would deselect the macros inside of them
+	for (const auto &index : selectionModel()->selectedIndexes()) {
+		for (auto parent = index.parent(); parent.isValid();
+		     parent = parent.parent()) {
+			const auto group = GetModel()->MacroAt(parent);
+			if (_expandedBySearch.count(group) > 0 &&
+			    groups.count(group) == 0) {
+				group->SetCollapsed(false);
+			}
+		}
+	}
+
+	_expandedBySearch = std::move(groups);
+}
+
 void MacroTree::ApplyExpandState(const QModelIndex &parent)
 {
 	auto treeModel = GetModel();
@@ -713,7 +739,7 @@ void MacroTree::ApplyExpandState(const QModelIndex &parent)
 		if (!macro->IsGroup()) {
 			continue;
 		}
-		const bool expand = !macro->IsCollapsed();
+		const bool expand = IsGroupExpanded(macro);
 		if (isExpanded(index) != expand) {
 			setExpanded(index, expand);
 		}
@@ -741,7 +767,12 @@ void MacroTree::SyncExpandState(const QModelIndex &index)
 	}
 
 	const bool collapsed = !isExpanded(index);
-	macro->SetCollapsed(collapsed);
+	if (collapsed) {
+		_expandedBySearch.erase(macro);
+	}
+	if (collapsed || _expandedBySearch.count(macro) == 0) {
+		macro->SetCollapsed(collapsed);
+	}
 	if (auto widget = qobject_cast<MacroTreeItem *>(indexWidget(index))) {
 		widget->UpdateExpandState();
 	}
@@ -943,6 +974,11 @@ bool MacroTree::GroupsExist() const
 			   });
 }
 
+bool MacroTree::IsGroupExpanded(const std::shared_ptr<Macro> &group) const
+{
+	return !group->IsCollapsed() || _expandedBySearch.count(group) > 0;
+}
+
 void MacroTree::ExpandGroup(std::shared_ptr<Macro> item)
 {
 	SetGroupExpanded(item.get(), true);
@@ -955,6 +991,8 @@ void MacroTree::CollapseGroup(std::shared_ptr<Macro> item)
 
 void MacroTree::RefreshFilter()
 {
+	ExpandGroupsWithSearchMatches();
+	ApplyExpandState(QModelIndex());
 	ApplyFilter(QModelIndex());
 }
 
@@ -1047,11 +1085,11 @@ void MacroTree::keyPressEvent(QKeyEvent *event)
 		return;
 	}
 
-	if (event->key() == Qt::Key_Left && !group->IsCollapsed()) {
+	if (event->key() == Qt::Key_Left && IsGroupExpanded(group)) {
 		SetGroupExpanded(group.get(), false);
 		return;
 	}
-	if (event->key() == Qt::Key_Right && group->IsCollapsed()) {
+	if (event->key() == Qt::Key_Right && !IsGroupExpanded(group)) {
 		SetGroupExpanded(group.get(), true);
 		return;
 	}

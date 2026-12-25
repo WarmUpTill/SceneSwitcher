@@ -17,6 +17,8 @@
 #include <QLineEdit>
 #include <QPushButton>
 
+#include <algorithm>
+
 namespace advss {
 
 static bool searchEnabled = false;
@@ -389,6 +391,29 @@ bool MacroMatchesSearchFilter(Macro *macro)
 	// Unhandled search type
 	assert(false);
 	return true;
+}
+
+bool GroupContainsSearchMatch(Macro *group)
+{
+	const auto &settings = GetMacroSearchSettings();
+	if (!searchEnabled || settings.searchString.empty()) {
+		return false;
+	}
+
+	const bool searchByName = settings.searchType ==
+				  MacroSearchSettings::SearchType::NAME;
+	const auto &macros = GetTopLevelMacros();
+	return std::any_of(
+		macros.begin(), macros.end(),
+		[group, searchByName](const std::shared_ptr<Macro> &macro) {
+			if (!IsMacroInGroup(macro.get(), group)) {
+				return false;
+			}
+			// Matching group names also match all group contents
+			return searchByName
+				       ? stringMatches(macro->Name())
+				       : MacroMatchesSearchFilter(macro.get());
+		});
 }
 
 } // namespace advss

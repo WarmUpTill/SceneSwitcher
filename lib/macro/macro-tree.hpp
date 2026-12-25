@@ -10,6 +10,7 @@
 #include <chrono>
 #include <deque>
 #include <memory>
+#include <set>
 #include <unordered_map>
 #include <vector>
 
@@ -143,6 +144,7 @@ public:
 	bool SingleItemSelected() const;
 	bool SelectionEmpty() const;
 	bool GroupsExist() const;
+	bool IsGroupExpanded(const std::shared_ptr<Macro> &group) const;
 	void ExpandGroup(std::shared_ptr<Macro> item);
 	void CollapseGroup(std::shared_ptr<Macro> item);
 	void SetGroupExpanded(Macro *group, bool expanded);
@@ -185,6 +187,7 @@ private:
 	void RestoreSelection(const std::vector<const Macro *> &selected);
 	bool IsInCollapsedGroup(const Macro *macro) const;
 	void UpdateWidgets(const QModelIndex &parent);
+	void ExpandGroupsWithSearchMatches();
 	void ApplyExpandState(const QModelIndex &parent);
 	void ApplyFilter(const QModelIndex &parent);
 	bool AllMacrosHidden() const;
@@ -193,6 +196,8 @@ private:
 	MacroTreeModel *GetModel() const;
 
 	bool _highlight = false;
+	// Collapsed groups, which are only shown expanded during a search
+	std::set<std::weak_ptr<Macro>, std::owner_less<>> _expandedBySearch;
 };
 
 class MacroTreeDelegate : public QStyledItemDelegate {
