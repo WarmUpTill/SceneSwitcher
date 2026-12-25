@@ -489,6 +489,7 @@ VariableTable::VariableTable(Settings &settings, QWidget *parent)
 	connect(_searchType, &QComboBox::currentIndexChanged, this, [this]() {
 		_settings.searchType = static_cast<Settings::SearchType>(
 			_searchType->currentData().toInt());
+		Filter();
 	});
 
 	_regexWidget->SetRegexConfig(_settings.regex);
