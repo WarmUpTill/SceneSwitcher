@@ -179,6 +179,7 @@ WSConnectionsTable::WSConnectionsTable(QTabWidget *parent)
 	}
 
 	SetHelpVisible(GetConnections().empty());
+	HighlightAddButton(GetConnections().empty());
 }
 
 static void updateConnectionStatus(QTableWidget *table)

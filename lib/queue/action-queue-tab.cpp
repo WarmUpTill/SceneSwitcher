@@ -230,6 +230,7 @@ ActionQueueTable::ActionQueueTable(QTabWidget *parent)
 	updateQueueStatus(Table());
 
 	SetHelpVisible(GetActionQueues().empty());
+	HighlightAddButton(GetActionQueues().empty());
 }
 
 static void setupTab(QTabWidget *tab)

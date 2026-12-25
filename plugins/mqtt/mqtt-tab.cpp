@@ -167,6 +167,7 @@ MqttConnectionsTable::MqttConnectionsTable(QTabWidget *parent)
 	}
 
 	SetHelpVisible(GetMqttConnections().empty());
+	HighlightAddButton(GetMqttConnections().empty());
 }
 
 static void updateConnectionStatus(QTableWidget *table)

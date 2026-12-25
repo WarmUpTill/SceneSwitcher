@@ -581,6 +581,10 @@ VariableTable::VariableTable(Settings &settings, QWidget *parent)
 	noMatchLayout->addWidget(_noMatch, 0, Qt::AlignCenter);
 
 	SetHelpVisible(GetVariables().empty());
+	// The dock is created before the setting to disable hints is loaded
+	QTimer::singleShot(0, this, [this]() {
+		HighlightAddButton(GetVariables().empty());
+	});
 	Filter();
 }
 
