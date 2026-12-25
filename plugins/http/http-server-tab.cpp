@@ -179,6 +179,7 @@ HttpServersTable::HttpServersTable(QTabWidget *parent)
 		AddItemTableRow(Table(), getCellLabels(server.get()));
 	}
 	SetHelpVisible(GetHttpServers().empty());
+	HighlightAddButton(GetHttpServers().empty());
 }
 
 static void setupTab(QTabWidget *tab)

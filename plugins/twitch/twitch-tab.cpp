@@ -215,6 +215,7 @@ TwitchConnectionsTable::TwitchConnectionsTable(QTabWidget *parent)
 	}
 
 	SetHelpVisible(GetTwitchTokens().empty());
+	HighlightAddButton(GetTwitchTokens().empty());
 }
 
 static QStringList getInvalidTokens()
