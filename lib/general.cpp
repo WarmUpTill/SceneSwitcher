@@ -361,14 +361,14 @@ void AdvSceneSwitcher::on_exportSettings_clicked()
 		return;
 	}
 
-	QFile file(directory);
-	if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+	OBSDataAutoRelease data = obs_data_create();
+	switcher->SaveSettings(data);
+	if (!obs_data_save_json(data, directory.toUtf8().constData())) {
+		(void)DisplayMessage(obs_module_text(
+			"AdvSceneSwitcher.generalTab.saveOrLoadsettings.exportFail"));
 		return;
 	}
 
-	OBSDataAutoRelease data = obs_data_create();
-	switcher->SaveSettings(data);
-	obs_data_save_json(data, file.fileName().toUtf8().constData());
 	if (containsSensitiveData(data)) {
 		(void)DisplayMessage(obs_module_text(
 			"AdvSceneSwitcher.generalTab.saveOrLoadsettings.exportSensitiveDataWarning"));
