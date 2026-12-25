@@ -179,32 +179,39 @@ void ItemSelection::ModifyButtonClicked()
 	menu.exec(QCursor::pos());
 }
 
+bool ItemSelection::AskForNewName(const std::string &oldName, std::string &name)
+{
+	auto initialText = QString::fromStdString(oldName);
+	while (NameDialog::AskForName(
+		this, obs_module_text("AdvSceneSwitcher.windowTitle"),
+		obs_module_text("AdvSceneSwitcher.item.newName"), name,
+		initialText)) {
+		if (name.empty()) {
+			DisplayMessage(obs_module_text(
+				"AdvSceneSwitcher.item.emptyName"));
+			continue;
+		}
+		if (name == oldName || ItemNameAvailable(name, _items)) {
+			return true;
+		}
+		DisplayMessage(obs_module_text(_conflictStr.data()));
+		initialText = QString::fromStdString(name);
+	}
+	return false;
+}
+
 void ItemSelection::RenameItem()
 {
 	QAction *action = reinterpret_cast<QAction *>(sender());
 	QVariant variant = action->property("item");
 	Item *item = variant.value<Item *>();
 
+	const auto oldName = item->_name;
 	std::string name;
-	bool accepted = NameDialog::AskForName(
-		this, obs_module_text("AdvSceneSwitcher.windowTitle"),
-		obs_module_text("AdvSceneSwitcher.item.newName"), name,
-		QString::fromStdString(item->Name()));
-	if (!accepted) {
-		return;
-	}
-	if (name.empty()) {
-		DisplayMessage(
-			obs_module_text("AdvSceneSwitcher.item.emptyName"));
-		return;
-	}
-	if (_selection->currentText().toStdString() != name &&
-	    !ItemNameAvailable(name, _items)) {
-		DisplayMessage(obs_module_text(_conflictStr.data()));
+	if (!AskForNewName(oldName, name)) {
 		return;
 	}
 
-	const auto oldName = item->_name;
 	item->_name = name;
 	SetItem(name);
 	emit ItemRenamed(QString::fromStdString(oldName),
