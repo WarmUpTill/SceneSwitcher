@@ -104,6 +104,8 @@ protected:
 	virtual QString GetRemoveWarning(const QString &name) const;
 
 private:
+	bool AskForNewName(const std::string &oldName, std::string &name);
+
 	FilterComboBox *_selection;
 	QPushButton *_modify;
 	CreateItemFunc _create;

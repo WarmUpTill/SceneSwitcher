@@ -4,9 +4,17 @@
 
 #include <obs.hpp>
 
+#include <QAction>
+#include <QApplication>
+#include <QDialog>
+#include <QLineEdit>
+#include <QTimer>
+
 #include <memory>
 #include <string>
 #include <vector>
+
+Q_DECLARE_METATYPE(advss::Item *);
 
 namespace {
 
@@ -65,6 +73,39 @@ private:
 	std::unique_ptr<ItemSelection> _selection;
 	std::string _reported;
 };
+
+// Enters the given names one after another and cancels the dialog afterwards
+void answerNameDialogs(QStringList names, QStringList &initialTexts)
+{
+	QTimer::singleShot(0, [names, &initialTexts]() mutable {
+		auto dialog = qobject_cast<QDialog *>(
+			QApplication::activeModalWidget());
+		REQUIRE(dialog);
+		auto lineEdit = dialog->findChild<QLineEdit *>();
+		initialTexts << lineEdit->text();
+		if (names.empty()) {
+			dialog->reject();
+			return;
+		}
+		lineEdit->setText(names.takeFirst());
+		answerNameDialogs(names, initialTexts);
+		dialog->accept();
+	});
+}
+
+QStringList renameSelectedItem(ItemSelection &selection,
+			       const QStringList &names)
+{
+	QAction action;
+	action.setProperty("item",
+			   QVariant::fromValue(selection.GetCurrentItem()));
+	QObject::connect(&action, SIGNAL(triggered()), &selection,
+			 SLOT(RenameItem()));
+	QStringList initialTexts;
+	answerNameDialogs(names, initialTexts);
+	action.trigger();
+	return initialTexts;
+}
 
 } // namespace
 
@@ -132,6 +173,19 @@ TEST_CASE("Item selection keeps selected item if other item is removed",
 	QMetaObject::invokeMethod(&f.Selection(), "RemoveItem",
 				  Q_ARG(QString, "a"));
 	f.RequireSelected("d");
+}
+
+TEST_CASE("Item selection rename asks again for invalid names",
+	  "[item-selection]")
+{
+	SelectionFixture f(GENERATE(false, true));
+	f.Selection().SetItem("b");
+	const auto item = f.Selection().GetCurrentItem();
+	const auto initialTexts =
+		renameSelectedItem(f.Selection(), {"a", "", "d"});
+	REQUIRE(initialTexts == QStringList{"b", "a", "a", "d"});
+	REQUIRE(item->Name() == "b");
+	f.RequireSelected("b");
 }
 
 TEST_CASE("Item selection cancel add after typing", "[item-selection]")
