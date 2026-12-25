@@ -1,4 +1,5 @@
 #include "resource-table.hpp"
+#include "obs-module-helper.hpp"
 #include "plugin-state-helpers.hpp"
 #include "ui-helpers.hpp"
 
@@ -7,6 +8,7 @@
 #include <QCollator>
 #include <QGridLayout>
 #include <QHeaderView>
+#include <QMenu>
 #include <QScopedValueRollback>
 #include <QShortcut>
 #include <QSignalBlocker>
@@ -167,6 +169,7 @@ ResourceTable::ResourceTable(QWidget *parent, const QString &help,
 
 	_help->setWordWrap(true);
 	_help->setAlignment(Qt::AlignCenter);
+	_help->setAttribute(Qt::WA_TransparentForMouseEvents);
 
 	_table->setColumnCount(headers.size());
 	_table->horizontalHeader()->setSectionResizeMode(
@@ -237,6 +240,34 @@ ResourceTable::ResourceTable(QWidget *parent, const QString &help,
 	newShortcut->setContext(Qt::WidgetWithChildrenShortcut);
 	QWidget::connect(newShortcut, &QShortcut::activated, this,
 			 [this]() { Add(); });
+
+	const auto showContextMenu = [this, addToolTip, removeToolTip,
+				      openSettings](const QPoint &pos) {
+		const auto selectedRowCount =
+			_table->selectionModel()->selectedRows().size();
+		QMenu menu;
+
+		auto add =
+			menu.addAction(addToolTip, this, [this]() { Add(); });
+		add->setShortcut(QKeySequence("Ctrl+N"));
+		menu.addSeparator();
+
+		auto settings = menu.addAction(
+			obs_module_text("AdvSceneSwitcher.item.properties"),
+			this, openSettings);
+		settings->setShortcut(QKeySequence("F2"));
+		settings->setEnabled(selectedRowCount == 1);
+
+		auto remove = menu.addAction(removeToolTip, this,
+					     [this]() { Remove(); });
+		remove->setShortcut(QKeySequence("Del"));
+		remove->setEnabled(selectedRowCount > 0);
+
+		menu.exec(_table->viewport()->mapToGlobal(pos));
+	};
+	_table->setContextMenuPolicy(Qt::CustomContextMenu);
+	QWidget::connect(_table, &QWidget::customContextMenuRequested, this,
+			 showContextMenu);
 }
 
 void ResourceTable::SetHelpVisible(bool visible) const
