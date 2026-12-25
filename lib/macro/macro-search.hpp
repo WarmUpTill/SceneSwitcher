@@ -41,5 +41,6 @@ void SetupMacroSearchWidgets(QLayout *searchLayout, QLineEdit *searchText,
 			     const std::function<void()> &refresh);
 MacroSearchSettings &GetMacroSearchSettings();
 bool MacroMatchesSearchFilter(Macro *macro);
+bool GroupContainsSearchMatch(Macro *group);
 
 } // namespace advss

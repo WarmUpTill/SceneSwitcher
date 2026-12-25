@@ -29,10 +29,10 @@ using Names = std::vector<std::string>;
 
 const std::string newGroupName = "AdvSceneSwitcher.macroTab.defaultGroupName";
 
-bool isHiddenByCollapsedAncestor(const Macro *macro)
+bool isHiddenByCollapsedAncestor(const MacroTree *tree, const Macro *macro)
 {
 	for (auto parent = macro->Parent(); parent; parent = parent->Parent()) {
-		if (parent->IsCollapsed()) {
+		if (!tree->IsGroupExpanded(parent)) {
 			return true;
 		}
 	}
@@ -230,7 +230,7 @@ public:
 	{
 		Names result;
 		for (const auto &macro : GetTopLevelMacros()) {
-			if (isHiddenByCollapsedAncestor(macro.get()) ||
+			if (isHiddenByCollapsedAncestor(_tree, macro.get()) ||
 			    !MacroMatchesSearchFilter(macro.get())) {
 				continue;
 			}
@@ -346,7 +346,8 @@ private:
 		auto expand = ExpandCheckBox(name);
 		REQUIRE(macro->IsGroup() == (expand != nullptr));
 		if (expand) {
-			REQUIRE(expand->isChecked() == macro->IsCollapsed());
+			REQUIRE(expand->isChecked() ==
+				!_tree->IsGroupExpanded(macro));
 		}
 
 		auto running = RunningCheckBox(name);
@@ -942,6 +943,55 @@ TEST_CASE("Macro tree search", "[macro-tree]")
 		f.Tree()->Add(std::make_shared<Macro>("Y2"));
 		f.CheckInvariants();
 		REQUIRE(f.VisibleRows() == Names{"E2", "G1", "Y2"});
+	}
+
+	SECTION("Collapsed groups with matches are expanded temporarily")
+	{
+		TreeFixture f("A1, G1{B1, H1{C2}}, G3{D1}");
+		f.SetupSearch();
+		f.Search("2");
+		f.CheckInvariants();
+		REQUIRE(f.VisibleRows() == Names{"G1", "H1", "C2"});
+		REQUIRE(GetMacro("G1")->IsCollapsed());
+		REQUIRE(GetMacro("H1")->IsCollapsed());
+
+		f.Reset();
+		f.CheckInvariants();
+		REQUIRE(f.VisibleRows() == Names{"G1", "H1", "C2"});
+
+		f.Search("");
+		f.CheckInvariants();
+		REQUIRE(f.VisibleRows() == Names{"A1", "G1", "G3"});
+	}
+
+	SECTION("Groups can be collapsed and expanded during search")
+	{
+		TreeFixture f("G1{B2}, A1");
+		f.SetupSearch();
+		f.Search("2");
+		f.ClickCheckBox(f.ExpandCheckBox("G1"));
+		f.CheckInvariants();
+		REQUIRE(f.VisibleRows() == Names{"G1"});
+
+		f.ClickCheckBox(f.ExpandCheckBox("G1"));
+		f.CheckInvariants();
+		REQUIRE(f.VisibleRows() == Names{"G1", "B2"});
+
+		f.Search("");
+		f.CheckInvariants();
+		REQUIRE(f.VisibleRows() == Names{"G1", "B2", "A1"});
+	}
+
+	SECTION("Selected match stays selected after clearing search")
+	{
+		TreeFixture f("G1{B2}, G2{C2}");
+		f.SetupSearch();
+		f.Search("2");
+		f.ClickRow("B2");
+		f.Search("");
+		f.CheckInvariants();
+		REQUIRE(f.CurrentMacros() == Names{"B2"});
+		REQUIRE(f.VisibleRows() == Names{"G1", "B2", "G2"});
 	}
 }
 
