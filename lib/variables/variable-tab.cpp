@@ -622,6 +622,11 @@ void VariableTable::Settings::Save(obs_data_t *data, const char *name)
 void VariableTable::Settings::Load(obs_data_t *data, const char *name)
 {
 	OBSDataAutoRelease settings = obs_data_get_obj(data, name);
+	if (!settings) {
+		*this = Settings();
+		return;
+	}
+
 	searchType = static_cast<SearchType>(
 		obs_data_get_int(settings, "searchType"));
 	searchString = obs_data_get_string(settings, "searchString");
