@@ -132,7 +132,7 @@ function Build {
     }
 
     Log-Information "Building OpenCV..."
-    Invoke-External cmake --build "${OpenCVBuildPath}" @OpenCVCmakeArgs
+    Invoke-External cmake --build "${OpenCVBuildPath}" --parallel @OpenCVCmakeArgs
     Log-Information "Install OpenCV}..."
     Invoke-External cmake --install "${OpenCVBuildPath}" --prefix "${ADVSSDepPath}" @OpenCVCmakeArgs
 
@@ -162,7 +162,7 @@ function Build {
     }
 
     Log-Information "Building leptonica..."
-    Invoke-External cmake --build "${LeptonicaBuildPath}" @LeptonicaCmakeArgs
+    Invoke-External cmake --build "${LeptonicaBuildPath}" --parallel @LeptonicaCmakeArgs
 
     Log-Information "Install leptonica..."
     Invoke-External cmake --install "${LeptonicaBuildPath}" --prefix "${ADVSSDepPath}" @LeptonicaCmakeArgs
@@ -197,7 +197,7 @@ function Build {
     }
 
     Log-Information "Building tesseract..."
-    Invoke-External cmake --build "${TesseractBuildPath}" @TesseractCmakeArgs
+    Invoke-External cmake --build "${TesseractBuildPath}" --parallel @TesseractCmakeArgs
 
     Log-Information "Install tesseract..."
     Invoke-External cmake --install "${TesseractBuildPath}" --prefix "${ADVSSDepPath}" @TesseractCmakeArgs
@@ -266,7 +266,7 @@ function Build {
     }
 
     Log-Information "Building paho.mqtt.cpp..."
-    Invoke-External cmake --build "${MqttBuildPath}" @MqttCmakeArgs
+    Invoke-External cmake --build "${MqttBuildPath}" --parallel @MqttCmakeArgs
 
     Log-Information "Install paho.mqtt.cpp..."
     Invoke-External cmake --install "${MqttBuildPath}" --prefix "${ADVSSDepPath}" @MqttCmakeArgs
