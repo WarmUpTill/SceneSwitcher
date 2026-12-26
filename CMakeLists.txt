@@ -48,6 +48,9 @@ endif()
 message(STATUS "${PROJECT_NAME} version: ${GIT_TAG}")
 configure_file("${CMAKE_CURRENT_SOURCE_DIR}/cmake/common/version.cpp.in"
                "${CMAKE_CURRENT_BINARY_DIR}/lib/version.cpp" @ONLY)
+set(_plugin_manifest "${CMAKE_CURRENT_BINARY_DIR}/manifest.json")
+configure_file("${CMAKE_CURRENT_SOURCE_DIR}/cmake/common/manifest.json.in"
+               "${_plugin_manifest}" @ONLY)
 
 # --- Set target sources ---
 
@@ -594,6 +597,8 @@ if(DEB_INSTALL)
           DESTINATION ${CMAKE_INSTALL_PREFIX}/${DATA_OUT_DIR})
   install(DIRECTORY data/res
           DESTINATION ${CMAKE_INSTALL_PREFIX}/${DATA_OUT_DIR})
+  install(FILES "${_plugin_manifest}"
+          DESTINATION ${CMAKE_INSTALL_PREFIX}/${DATA_OUT_DIR})
 else()
   install_advss_lib(${LIB_NAME})
   if(BUILD_OUT_OF_TREE)
@@ -602,6 +607,7 @@ else()
   else()
     set_target_properties_obs(${PROJECT_NAME} PROPERTIES PREFIX "")
   endif()
+  target_add_resource(${PROJECT_NAME} "${_plugin_manifest}")
 endif()
 
 # --- Install third-party dependency licenses ---
