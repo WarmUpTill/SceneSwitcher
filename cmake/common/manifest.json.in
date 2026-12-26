@@ -1,0 +1,16 @@
+{
+    "display_name": "Advanced Scene Switcher",
+    "id": "a4addf26-4426-4d2e-b26a-c7c878da8fc9",
+    "version": "@GIT_TAG@",
+    "authors": ["WarmUpTill"],
+    "name": "advanced-scene-switcher",
+    "description": "An automation plugin for OBS Studio.",
+    "long_description": "Automate OBS Studio using macros, which perform actions when user-defined conditions are met.",
+    "urls": {
+        "repository": "https://github.com/WarmUpTill/SceneSwitcher",
+        "website": "https://obsproject.com/forum/resources/automatic-scene-switching.395/",
+        "support": "https://github.com/WarmUpTill/SceneSwitcher/issues"
+    },
+    "has_banner": false,
+    "has_icon": false
+}
