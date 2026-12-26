@@ -19,6 +19,7 @@
 
 #include <obs-frontend-api.h>
 #include <QAction>
+#include <QCheckBox>
 #include <QDirIterator>
 #include <QInputDialog>
 #include <QLibrary>
@@ -80,7 +81,15 @@ static void DisplayMissingDependencyWarning()
 	failedLibsString += "</ul>";
 	QString warning(obs_module_text(
 		"AdvSceneSwitcher.generalTab.generalBehavior.warnPluginLoadFailureMessage"));
-	DisplayMessage(warning.arg(failedLibsString));
+
+	QMessageBox msgBox;
+	msgBox.setWindowTitle(obs_module_text("AdvSceneSwitcher.windowTitle"));
+	msgBox.setText(warning.arg(failedLibsString));
+	auto checkbox = new QCheckBox(obs_module_text(
+		"AdvSceneSwitcher.generalTab.generalBehavior.warnPluginLoadFailureMessage.doNotShowAgain"));
+	msgBox.setCheckBox(checkbox);
+	msgBox.exec();
+	switcher->warnPluginLoadFailure = !checkbox->isChecked();
 
 	// Only display the warning once per plugin load
 	switcher->loadFailureLibs.clear();
