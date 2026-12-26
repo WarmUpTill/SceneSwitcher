@@ -75,6 +75,7 @@ public:
 	EXPORT bool operator==(const TempVariableRef &other) const;
 	bool HasValidID() const { return !_id.empty(); }
 	std::string GetID() const { return _id; }
+	std::string GetInfoText() const;
 
 private:
 	enum class SegmentType { NONE, CONDITION, ACTION, ELSEACTION };
@@ -162,6 +163,7 @@ private:
 	struct MappingRow {
 		QWidget *container;
 		FilterComboBox *tempVarCombo;
+		AutoUpdateHelpIcon *info;
 		VariableSelection *varSelection;
 	};
 
