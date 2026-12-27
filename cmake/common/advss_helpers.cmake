@@ -86,7 +86,7 @@ if(OS_MACOS)
       COMMAND
         "${CMAKE_COMMAND}" --install ${CMAKE_CURRENT_BINARY_DIR} --config
         $<CONFIG> --prefix ${CMAKE_INSTALL_PREFIX} --component obs_${_DEP_NAME}
-      COMMENT "Installing ${_DEP_NAME} to OBS rundir\n"
+      COMMENT "Installing ${_DEP_NAME} to OBS rundir"
       VERBATIM)
   endfunction()
 
@@ -137,8 +137,7 @@ else()
           -DCMAKE_INSTALL_COMPONENT=${what}_rundir
           -DCMAKE_INSTALL_CONFIG_NAME=$<CONFIG> -P
           ${CMAKE_CURRENT_BINARY_DIR}/cmake_install.cmake
-        COMMENT
-          "Installing ${what} to plugin rundir ${OBS_OUTPUT_DIR}/${where}\n"
+        COMMENT "Installing ${what} to plugin rundir ${OBS_OUTPUT_DIR}/${where}"
         VERBATIM)
     endif()
   endfunction()
@@ -203,7 +202,7 @@ else()
         "${CMAKE_COMMAND}" --install .. --config $<CONFIG> --prefix
         ${OBS_OUTPUT_DIR}/$<CONFIG> --component obs_${dep} >
         "$<IF:$<PLATFORM_ID:Windows>,nul,/dev/null>"
-      COMMENT "Installing ${dep} to OBS rundir\n"
+      COMMENT "Installing ${dep} to OBS rundir"
       VERBATIM)
   endfunction()
 
@@ -236,7 +235,7 @@ else()
         "${CMAKE_COMMAND}" --install .. --config $<CONFIG> --prefix
         ${OBS_OUTPUT_DIR}/$<CONFIG> --component obs_${_DEP_NAME} >
         "$<IF:$<PLATFORM_ID:Windows>,nul,/dev/null>"
-      COMMENT "Installing ${_DEP_NAME} to OBS rundir\n"
+      COMMENT "Installing ${_DEP_NAME} to OBS rundir"
       VERBATIM)
   endfunction()
 endif()
