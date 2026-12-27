@@ -7,7 +7,8 @@ param(
     [switch] $SkipAll,
     [switch] $SkipBuild,
     [switch] $SkipDeps,
-    [string] $ADVSSDepName
+    [string] $ADVSSDepName,
+    [string] $WhisperDirName
 )
 
 $ErrorActionPreference = 'Stop'
@@ -99,6 +100,10 @@ function Build {
             '--preset', $Preset
             "-DCMAKE_PREFIX_PATH:PATH=${ADVSSDepPath}"
         )
+
+        if ( $WhisperDirName ) {
+            $CmakeArgs += "-DADVSS_WHISPER_DIR:PATH=$(Resolve-Path -Path ${ProjectRoot}/${WhisperDirName})"
+        }
 
         $CmakeBuildArgs += @(
             '--build'
