@@ -185,6 +185,8 @@ jobs:
     name: Build for Ubuntu 🐧
     runs-on: ubuntu-24.04
     needs: check-event
+    env:
+      WHISPER_DIR: .deps/whisper
     defaults:
       run:
         shell: bash
@@ -227,6 +229,20 @@ jobs:
         uses: jakoch/install-vulkan-sdk-action@v1
         with:
           cache: true
+
+      - name: Get whisper.cpp Cache Key
+        id: whisper-key
+        run: echo "key=$(git rev-parse HEAD:deps/whisper.cpp)-vulkan-${VULKAN_VERSION}" >> $GITHUB_OUTPUT
+
+      - uses: actions/cache@v5
+        id: whisper-cache
+        with:
+          path: ${{ env.WHISPER_DIR }}
+          key: ${{ runner.os }}-ubuntu-24.04-whisper-x86_64-${{ needs.check-event.outputs.config }}-${{ steps.whisper-key.outputs.key }}-${{ hashFiles('.github/scripts/build-whisper-linux.sh') }}
+
+      - name: Build whisper.cpp
+        if: steps.whisper-cache.outputs.cache-hit != 'true'
+        run: bash .github/scripts/build-whisper-linux.sh ${{ needs.check-event.outputs.config }} "${WHISPER_DIR}"
 
       - name: Build Plugin 🧱
         uses: ./.github/actions/build-plugin
@@ -279,6 +295,8 @@ jobs:
     name: Build for Ubuntu 26 🐧
     runs-on: ubuntu-26.04
     needs: check-event
+    env:
+      WHISPER_DIR: .deps/whisper
     defaults:
       run:
         shell: bash
@@ -321,6 +339,20 @@ jobs:
         uses: jakoch/install-vulkan-sdk-action@v1
         with:
           cache: true
+
+      - name: Get whisper.cpp Cache Key
+        id: whisper-key
+        run: echo "key=$(git rev-parse HEAD:deps/whisper.cpp)-vulkan-${VULKAN_VERSION}" >> $GITHUB_OUTPUT
+
+      - uses: actions/cache@v5
+        id: whisper-cache
+        with:
+          path: ${{ env.WHISPER_DIR }}
+          key: ${{ runner.os }}-ubuntu-26.04-whisper-x86_64-${{ needs.check-event.outputs.config }}-${{ steps.whisper-key.outputs.key }}-${{ hashFiles('.github/scripts/build-whisper-linux.sh') }}
+
+      - name: Build whisper.cpp
+        if: steps.whisper-cache.outputs.cache-hit != 'true'
+        run: bash .github/scripts/build-whisper-linux.sh ${{ needs.check-event.outputs.config }} "${WHISPER_DIR}"
 
       - name: Build Plugin 🧱
         uses: ./.github/actions/build-plugin
@@ -367,6 +399,8 @@ jobs:
     name: Build for Windows 🪟
     runs-on: windows-2022
     needs: check-event
+    env:
+      WHISPER_DIR: .deps/whisper
     defaults:
       run:
         shell: pwsh
@@ -432,6 +466,23 @@ jobs:
         with:
           install_runtime: false
           cache: true
+
+      - name: Get whisper.cpp Cache Key
+        id: whisper-key
+        run: |
+          # Get whisper.cpp Cache Key
+          $Commit = git rev-parse HEAD:deps/whisper.cpp
+          "key=${Commit}-vulkan-${Env:VULKAN_VERSION}" >> $Env:GITHUB_OUTPUT
+
+      - uses: actions/cache@v5
+        id: whisper-cache
+        with:
+          path: ${{ env.WHISPER_DIR }}
+          key: ${{ runner.os }}-whisper-x64-${{ needs.check-event.outputs.config }}-${{ steps.whisper-key.outputs.key }}-${{ hashFiles('.github/scripts/Build-Whisper-Windows.ps1') }}
+
+      - name: Build whisper.cpp
+        if: steps.whisper-cache.outputs.cache-hit != 'true'
+        run: .github/scripts/Build-Whisper-Windows.ps1 -Configuration ${{ needs.check-event.outputs.config }} -OutDirName $Env:WHISPER_DIR
 
       - name: Build Plugin 🧱
         uses: ./.github/actions/build-plugin

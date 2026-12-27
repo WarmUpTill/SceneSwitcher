@@ -69,6 +69,7 @@ build() {
   local config='RelWithDebInfo'
   local -r -a _valid_configs=(Debug RelWithDebInfo Release MinSizeRel)
   local -i codesign=0
+  local whisper_dir
 
   if [[ ${host_os} == linux ]] {
     local -r -a _valid_generators=(Ninja 'Unix Makefiles')
@@ -99,6 +100,7 @@ Usage: %B${functrace[1]%:*}%b <option> [<options>]
   %B-c | --config%b                     Build configuration
   %B-p | --portable%b                   Enable portable mode (Linux only)
   %B-d | --dep%b                        Dependency directory name - default: %B%F{green}advss-build-dependencies%f%b
+  %B--whisper%b                         Directory name of a prebuilt whisper.cpp
   %B--skip-[all|build|deps]%b           Skip all|building|checking for dependencies
 
 %F{yellow} Output options%f
@@ -151,6 +153,10 @@ ${_usage_host:-}"
       -s|--codesign) codesign=1; shift ;;
       -d|--dep)
         dep_dir="${2}"
+        shift 2
+        ;;
+      --whisper)
+        whisper_dir="${2}"
         shift 2
         ;;
       -p|--portable) typeset -g PORTABLE=1; shift ;;
@@ -240,6 +246,10 @@ ${_usage_host:-}"
     )
     local -a cmake_build_args=(--build)
     local -a cmake_install_args=(--install)
+
+    if [[ -n "${whisper_dir}" ]] {
+      cmake_args+=(-DADVSS_WHISPER_DIR="$(realpath ${project_root}/${whisper_dir})")
+    }
 
     case ${_loglevel} {
       0) cmake_args+=(-Wno_deprecated -Wno-dev --log-level=ERROR) ;;

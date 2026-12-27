@@ -5,7 +5,10 @@ project(advanced-scene-switcher-speech)
 
 get_target_property(ADVSS_SOURCE_DIR advanced-scene-switcher-lib SOURCE_DIR)
 set(WHISPER_DIR "${ADVSS_SOURCE_DIR}/deps/whisper.cpp")
-if(NOT EXISTS "${WHISPER_DIR}/CMakeLists.txt")
+set(ADVSS_WHISPER_DIR
+    ""
+    CACHE PATH "Install prefix of a prebuilt whisper.cpp to use")
+if(NOT ADVSS_WHISPER_DIR AND NOT EXISTS "${WHISPER_DIR}/CMakeLists.txt")
   message(WARNING "whisper.cpp directory \"${WHISPER_DIR}\" not found!\n"
                   "Speech condition will be disabled!\n\n"
                   "Clone whisper.cpp into: ${WHISPER_DIR}")
@@ -82,7 +85,10 @@ set(_advss_saved_werror ${CMAKE_COMPILE_WARNING_AS_ERROR})
 set(_advss_saved_pic ${CMAKE_POSITION_INDEPENDENT_CODE})
 set(CMAKE_COMPILE_WARNING_AS_ERROR OFF)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-if(NOT TARGET whisper)
+if(ADVSS_WHISPER_DIR)
+  list(PREPEND CMAKE_PREFIX_PATH "${ADVSS_WHISPER_DIR}")
+  find_package(whisper REQUIRED CONFIG)
+elseif(NOT TARGET whisper)
   add_subdirectory("${WHISPER_DIR}" "${CMAKE_BINARY_DIR}/whisper.cpp"
                    EXCLUDE_FROM_ALL)
   _advss_whisper_suppress_werror("${WHISPER_DIR}")

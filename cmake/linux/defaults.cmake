@@ -37,6 +37,7 @@ set(CPACK_SOURCE_IGNORE_FILES
     # cmake-format: sortable
     ".*~$"
     \\.ccache
+    \\.deps/
     \\.git/
     \\.github/
     \\.gitignore
