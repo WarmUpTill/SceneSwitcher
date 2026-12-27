@@ -69,7 +69,11 @@
       "inherits": ["windows-x64"],
       "displayName": "Windows x64 CI build",
       "description": "Build for Windows x64 on CI",
+      "generator": "Ninja Multi-Config",
+      "architecture": {"value": "x64", "strategy": "external"},
       "cacheVariables": {
+        "CMAKE_C_COMPILER": "cl",
+        "CMAKE_CXX_COMPILER": "cl",
         "CMAKE_COMPILE_WARNING_AS_ERROR": true,
         "ADVSS_ENABLE_TESTS": true,
         "GGML_NATIVE": false

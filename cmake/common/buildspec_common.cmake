@@ -64,7 +64,12 @@ function(_setup_obs_studio)
   endif()
 
   if(OS_WINDOWS)
-    set(_cmake_generator "${CMAKE_GENERATOR}")
+    # OBS only supports Visual Studio generators on Windows
+    if(CMAKE_GENERATOR MATCHES "Visual Studio")
+      set(_cmake_generator "${CMAKE_GENERATOR}")
+    else()
+      set(_cmake_generator "Visual Studio 17 2022")
+    endif()
     set(_cmake_arch
         "-A ${arch},version=${CMAKE_VS_WINDOWS_TARGET_PLATFORM_VERSION}")
     set(_cmake_extra

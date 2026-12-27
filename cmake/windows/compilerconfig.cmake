@@ -4,6 +4,11 @@ include_guard(GLOBAL)
 
 include(compiler_common)
 
+# Visual Studio generators ignore CMAKE_<LANG>_COMPILER_LAUNCHER
+if(NOT CMAKE_GENERATOR MATCHES "Visual Studio")
+  include(ccache)
+endif()
+
 # CMake 3.24 introduces a bug mistakenly interpreting MSVC as supporting the
 # '-pthread' compiler flag
 if(CMAKE_VERSION VERSION_EQUAL 3.24.0)
@@ -12,11 +17,19 @@ endif()
 
 # CMake 3.25 changed the way symbol generation is handled on Windows
 if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.25.0)
-  if(CMAKE_C_COMPILER_ID STREQUAL "MSVC")
+  # ccache cannot cache compiles using /Zi
+  if(CMAKE_C_COMPILER_ID STREQUAL "MSVC" AND NOT (ENABLE_CCACHE
+                                                  AND CCACHE_PROGRAM))
     set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT ProgramDatabase)
   else()
     set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT Embedded)
   endif()
+endif()
+
+# Only set by Visual Studio generators
+if(NOT CMAKE_VS_WINDOWS_TARGET_PLATFORM_VERSION)
+  string(REGEX MATCH "^[0-9.]*[0-9]" CMAKE_VS_WINDOWS_TARGET_PLATFORM_VERSION
+               "$ENV{WindowsSDKVersion}")
 endif()
 
 message(
