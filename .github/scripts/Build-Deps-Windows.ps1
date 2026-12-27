@@ -89,6 +89,10 @@ function Build {
             '--config', $Configuration
         )
 
+        if ( $Env:CI -ne $null ) {
+            Import-VCEnvironment
+        }
+
         Log-Group "Configuring ${ProductName}..."
         Invoke-External cmake @CmakeArgs
     }

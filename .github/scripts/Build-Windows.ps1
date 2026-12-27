@@ -105,7 +105,6 @@ function Build {
             '--preset', $Preset
             '--config', $Configuration
             '--parallel'
-            '--', '/consoleLoggerParameters:Summary', '/noLogo'
         )
 
         $CmakeInstallArgs += @(
@@ -113,6 +112,13 @@ function Build {
             '--prefix', "${ProjectRoot}/release/${Configuration}"
             '--config', $Configuration
         )
+
+        if ( $Env:CI -ne $null ) {
+            Import-VCEnvironment
+            Initialize-Ccache -ProjectRoot $ProjectRoot
+        } else {
+            $CmakeBuildArgs += @('--', '/consoleLoggerParameters:Summary', '/noLogo')
+        }
 
         Log-Group "Configuring ${ProductName}..."
         Invoke-External cmake @CmakeArgs

@@ -86,6 +86,20 @@ runs:
 
         .github/scripts/Build-Windows.ps1 @BuildArgs
 
+    - name: Create Windows Summary
+      if: runner.os == 'Windows'
+      shell: pwsh
+      env:
+        CCACHE_CONFIGPATH: ${{ inputs.workingDirectory }}/.ccache.conf
+      run: |
+        # Create Windows Summary
+        @(
+          '### Windows Ccache Stats (${{ inputs.target }})'
+          '```'
+          ccache --show-stats
+          '```'
+        ) >> $Env:GITHUB_STEP_SUMMARY
+
     - name: Create Summary 📊
       if: contains(fromJSON('["Linux", "macOS"]'),runner.os)
       shell: zsh --no-rcs --errexit --pipefail {0}

@@ -394,6 +394,32 @@ jobs:
           "pluginName=${ProductName}" >> $env:GITHUB_OUTPUT
           "pluginVersion=${GitOutput}" >> $env:GITHUB_OUTPUT
 
+      - uses: actions/cache@v5
+        id: ccache-cache
+        with:
+          path: ${{ github.workspace }}/.ccache
+          key: ${{ runner.os }}-ccache-x64-${{ needs.check-event.outputs.config }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-ccache-x64-${{ needs.check-event.outputs.config }}-
+
+      - name: Install ccache
+        env:
+          CCACHE_VERSION: 4.14.4
+          CCACHE_HASH: e3084bd3660319dd27d561edb95e33a926b11ca1617985ea50ed8a2ec24fe80e
+        run: |
+          # Install ccache
+          $Name = "ccache-${Env:CCACHE_VERSION}-windows-x86_64"
+          $Archive = "${Env:RUNNER_TEMP}/${Name}.zip"
+          $Url = "https://github.com/ccache/ccache/releases/download/v${Env:CCACHE_VERSION}/${Name}.zip"
+
+          Invoke-WebRequest -Uri $Url -OutFile $Archive -MaximumRetryCount 3 -RetryIntervalSec 10
+          if ( (Get-FileHash -Path $Archive -Algorithm SHA256).Hash -ne $Env:CCACHE_HASH ) {
+            throw "Hash mismatch for ${Url}"
+          }
+
+          Expand-Archive -Path $Archive -DestinationPath $Env:RUNNER_TEMP
+          "${Env:RUNNER_TEMP}/${Name}" >> $Env:GITHUB_PATH
+
       - name: Build Dependencies 🏗️
         uses: ./.github/actions/build-dependencies
         with:
