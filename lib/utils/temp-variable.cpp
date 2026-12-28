@@ -437,6 +437,34 @@ TempVariableRef::GetTempVariable(Macro *macro) const
 	return macro->GetTempVar(segment.get(), _id);
 }
 
+std::string TempVariableRef::GetInfoText() const
+{
+	const auto segment = _segment.lock();
+	if (!segment) {
+		return "";
+	}
+	const auto var = GetTempVariable(segment->GetMacro());
+	if (!var) {
+		return "";
+	}
+
+	auto text = var->_description;
+	std::lock_guard<std::mutex> lock(var->_lastValuesMutex);
+	if (var->_lastValues.empty()) {
+		return text;
+	}
+	if (!text.empty()) {
+		text += "\n\n";
+	}
+	text += obs_module_text(
+		"AdvSceneSwitcher.tempVar.selectionInfo.lastValues");
+	text += "\n";
+	for (const auto &value : var->_lastValues) {
+		text += "\n" + value;
+	}
+	return text;
+}
+
 bool TempVariableRef::operator==(const TempVariableRef &other) const
 {
 	if (_id != other._id) {
@@ -667,41 +695,11 @@ void TempVariableSelection::HighlightSelection(const TempVariableRef &var)
 
 QString TempVariableSelection::SetupInfoLabel()
 {
-	auto currentSelection = _selection->itemData(_selection->currentIndex())
-					.value<TempVariableRef>();
-	const auto segment = currentSelection._segment.lock();
-	if (!segment) {
-		_info->setToolTip("");
-		_info->hide();
-		return "";
-	}
-
-	auto macro = segment->GetMacro();
-	if (!macro) {
-		_info->setToolTip("");
-		_info->hide();
-		return "";
-	}
-	auto var = currentSelection.GetTempVariable(macro);
-	if (!var) {
-		_info->setToolTip("");
-		_info->hide();
-		return "";
-	}
-	auto description = QString::fromStdString(var->_description);
-	std::lock_guard<std::mutex> lock(var->_lastValuesMutex);
-	if (!var->_lastValues.empty()) {
-		if (!description.isEmpty()) {
-			description += QString("\n\n");
-		}
-		description +=
-			QString(obs_module_text(
-				"AdvSceneSwitcher.tempVar.selectionInfo.lastValues")) +
-			"\n";
-		for (const auto &value : var->_lastValues) {
-			description += "\n" + QString::fromStdString(value);
-		}
-	}
+	const auto currentSelection =
+		_selection->itemData(_selection->currentIndex())
+			.value<TempVariableRef>();
+	const auto description =
+		QString::fromStdString(currentSelection.GetInfoText());
 	_info->setToolTip(description);
 	_info->setVisible(!description.isEmpty());
 	return description;
@@ -777,6 +775,19 @@ TempVarOutputMappingsWidget::TempVarOutputMappingsWidget(QWidget *parent)
 		SLOT(SegmentTempVarsChanged(MacroSegment *)));
 }
 
+static QString getSelectedTempVarInfoText(FilterComboBox *combo)
+{
+	const auto ref =
+		combo->itemData(combo->currentIndex()).value<TempVariableRef>();
+	return QString::fromStdString(ref.GetInfoText());
+}
+
+static void updateInfoIconVisibility(FilterComboBox *combo,
+				     AutoUpdateHelpIcon *info)
+{
+	info->setVisible(!getSelectedTempVarInfoText(combo).isEmpty());
+}
+
 void TempVarOutputMappingsWidget::SetSegment(MacroSegment *segment)
 {
 	_segment = segment;
@@ -834,6 +845,7 @@ void TempVarOutputMappingsWidget::SegmentTempVarsChanged(MacroSegment *segment)
 			v.setValue(mappings[i].tempVar);
 			combo->setCurrentIndex(combo->findData(v));
 		}
+		updateInfoIconVisibility(combo, _rows[i].info);
 	}
 	_loading = false;
 	UpdateVisibility();
@@ -904,6 +916,11 @@ void TempVarOutputMappingsWidget::Rebuild()
 				tempVarCombo->findData(v));
 		}
 
+		auto info = new AutoUpdateHelpIcon(container, [tempVarCombo]() {
+			return getSelectedTempVarInfoText(tempVarCombo);
+		});
+		updateInfoIconVisibility(tempVarCombo, info);
+
 		auto arrowLabel = new QLabel(container);
 		{
 			QIcon icon;
@@ -927,13 +944,14 @@ void TempVarOutputMappingsWidget::Rebuild()
 			"AdvSceneSwitcher.tempVar.outputMappings.remove"));
 
 		rowLayout->addWidget(tempVarCombo, 1);
+		rowLayout->addWidget(info);
 		rowLayout->addWidget(arrowLabel);
 		rowLayout->addWidget(varSel, 1);
 		rowLayout->addWidget(removeBtn);
 		container->setLayout(rowLayout);
 
 		_rowsLayout->addWidget(container);
-		_rows.push_back({container, tempVarCombo, varSel});
+		_rows.push_back({container, tempVarCombo, info, varSel});
 
 		const int capturedIdx = i;
 		connect(removeBtn, &QPushButton::clicked, this,
@@ -941,6 +959,11 @@ void TempVarOutputMappingsWidget::Rebuild()
 		connect(tempVarCombo,
 			QOverload<int>::of(&QComboBox::currentIndexChanged),
 			this, &TempVarOutputMappingsWidget::WriteBackMappings);
+		connect(tempVarCombo,
+			QOverload<int>::of(&QComboBox::currentIndexChanged),
+			info, [tempVarCombo, info]() {
+				updateInfoIconVisibility(tempVarCombo, info);
+			});
 		connect(varSel, &VariableSelection::SelectionChanged, this,
 			[this](const QString &) { WriteBackMappings(); });
 	}
