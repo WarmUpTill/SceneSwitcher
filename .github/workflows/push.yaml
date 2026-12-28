@@ -27,6 +27,7 @@ jobs:
     secrets: inherit
     permissions:
       contents: read
+      actions: write
 
   create-release:
     name: Create Release 🛫
