@@ -11,6 +11,7 @@ on:
           - build
 permissions:
   contents: write
+  actions: write
 jobs:
   check-and-build:
     if: inputs.job == 'build'

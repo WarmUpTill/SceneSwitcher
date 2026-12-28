@@ -5,6 +5,8 @@ on:
       pluginName:
         description: "Project name detected by parsing build spec file"
         value: ${{ jobs.check-event.outputs.pluginName }}
+permissions:
+  contents: read
 env:
   DEP_DIR: .deps/advss-build-dependencies-6
 jobs:
@@ -116,11 +118,11 @@ jobs:
           sudo xcode-select --switch /Applications/Xcode_16.1.0.app/Contents/Developer
           print '::endgroup::'
 
-      - uses: actions/cache@v5
+      - uses: actions/cache/restore@v5
         id: ccache-cache
         with:
           path: ${{ github.workspace }}/.ccache
-          key: ${{ runner.os }}-ccache-${{ needs.check-event.outputs.config }}-${{ github.sha }}
+          key: ${{ runner.os }}-ccache-${{ needs.check-event.outputs.config }}-${{ github.run_id }}.${{ github.run_attempt }}
           restore-keys: |
             ${{ runner.os }}-ccache-${{ needs.check-event.outputs.config }}-
             ${{ runner.os }}-ccache-
@@ -153,6 +155,13 @@ jobs:
           config: ${{ needs.check-event.outputs.config }}
           codesign: ${{ fromJSON(needs.check-event.outputs.codesign) }}
           codesignIdent: ${{ steps.codesign.outputs.codesignIdent }}
+
+      # Also save partial results of failed or cancelled builds
+      - uses: actions/cache/save@v5
+        if: always() && steps.ccache-cache.outcome == 'success'
+        with:
+          path: ${{ github.workspace }}/.ccache
+          key: ${{ runner.os }}-ccache-${{ needs.check-event.outputs.config }}-${{ github.run_id }}.${{ github.run_attempt }}
 
       - name: Package Plugin 📀
         uses: ./.github/actions/package-plugin
@@ -213,11 +222,11 @@ jobs:
           echo "pluginName=${product_name}" >> $GITHUB_OUTPUT
           echo "pluginVersion=${git_tag}" >> $GITHUB_OUTPUT
 
-      - uses: actions/cache@v5
+      - uses: actions/cache/restore@v5
         id: ccache-cache
         with:
           path: ${{ github.workspace }}/.ccache
-          key: ${{ runner.os }}-ubuntu-24.04-ccache-x86_64-${{ needs.check-event.outputs.config }}-${{ github.sha }}
+          key: ${{ runner.os }}-ubuntu-24.04-ccache-x86_64-${{ needs.check-event.outputs.config }}-${{ github.run_id }}.${{ github.run_attempt }}
           restore-keys: |
             ${{ runner.os }}-ubuntu-24.04-ccache-x86_64-${{ needs.check-event.outputs.config }}-
             ${{ runner.os }}-ubuntu-24.04-ccache-x86_64-
@@ -249,6 +258,13 @@ jobs:
         with:
           target: x86_64
           config: ${{ needs.check-event.outputs.config }}
+
+      # Also save partial results of failed or cancelled builds
+      - uses: actions/cache/save@v5
+        if: always() && steps.ccache-cache.outcome == 'success'
+        with:
+          path: ${{ github.workspace }}/.ccache
+          key: ${{ runner.os }}-ubuntu-24.04-ccache-x86_64-${{ needs.check-event.outputs.config }}-${{ github.run_id }}.${{ github.run_attempt }}
 
       - name: Run tests
         uses: ./.github/actions/run-tests
@@ -323,11 +339,11 @@ jobs:
           echo "pluginName=${product_name}" >> $GITHUB_OUTPUT
           echo "pluginVersion=${git_tag}" >> $GITHUB_OUTPUT
 
-      - uses: actions/cache@v5
+      - uses: actions/cache/restore@v5
         id: ccache-cache
         with:
           path: ${{ github.workspace }}/.ccache
-          key: ${{ runner.os }}-ubuntu-26.04-ccache-x86_64-${{ needs.check-event.outputs.config }}-${{ github.sha }}
+          key: ${{ runner.os }}-ubuntu-26.04-ccache-x86_64-${{ needs.check-event.outputs.config }}-${{ github.run_id }}.${{ github.run_attempt }}
           restore-keys: |
             ${{ runner.os }}-ubuntu-26.04-ccache-x86_64-${{ needs.check-event.outputs.config }}-
             ${{ runner.os }}-ubuntu-26.04-ccache-x86_64-
@@ -359,6 +375,13 @@ jobs:
         with:
           target: x86_64
           config: ${{ needs.check-event.outputs.config }}
+
+      # Also save partial results of failed or cancelled builds
+      - uses: actions/cache/save@v5
+        if: always() && steps.ccache-cache.outcome == 'success'
+        with:
+          path: ${{ github.workspace }}/.ccache
+          key: ${{ runner.os }}-ubuntu-26.04-ccache-x86_64-${{ needs.check-event.outputs.config }}-${{ github.run_id }}.${{ github.run_attempt }}
 
       - name: Run tests
         uses: ./.github/actions/run-tests
@@ -428,11 +451,11 @@ jobs:
           "pluginName=${ProductName}" >> $env:GITHUB_OUTPUT
           "pluginVersion=${GitOutput}" >> $env:GITHUB_OUTPUT
 
-      - uses: actions/cache@v5
+      - uses: actions/cache/restore@v5
         id: ccache-cache
         with:
           path: ${{ github.workspace }}/.ccache
-          key: ${{ runner.os }}-ccache-x64-${{ needs.check-event.outputs.config }}-${{ github.sha }}
+          key: ${{ runner.os }}-ccache-x64-${{ needs.check-event.outputs.config }}-${{ github.run_id }}.${{ github.run_attempt }}
           restore-keys: |
             ${{ runner.os }}-ccache-x64-${{ needs.check-event.outputs.config }}-
 
@@ -490,6 +513,13 @@ jobs:
           target: x64
           config: ${{ needs.check-event.outputs.config }}
 
+      # Also save partial results of failed or cancelled builds
+      - uses: actions/cache/save@v5
+        if: always() && steps.ccache-cache.outcome == 'success'
+        with:
+          path: ${{ github.workspace }}/.ccache
+          key: ${{ runner.os }}-ccache-x64-${{ needs.check-event.outputs.config }}-${{ github.run_id }}.${{ github.run_attempt }}
+
       - name: Run tests
         uses: ./.github/actions/run-tests
         with:
@@ -508,3 +538,30 @@ jobs:
         with:
           name: ${{ steps.setup.outputs.pluginName }}-${{ steps.setup.outputs.pluginVersion }}-windows-x64-${{ needs.check-event.outputs.commitHash }}
           path: ${{ github.workspace }}/release/${{ steps.setup.outputs.pluginName }}-*-windows-x64*.*
+
+  clean-ccache:
+    name: Delete Superseded Caches
+    runs-on: ubuntu-latest
+    needs: [macos-build, ubuntu-build, ubuntu-26-build, windows-build]
+    # Pull requests from forks only get a read-only token
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    continue-on-error: true
+    permissions:
+      actions: write
+    steps:
+      - name: Delete Superseded Caches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          : Delete Superseded Caches
+          # Keep only the newest cache of each job for the current ref
+          gh cache list --ref "${GITHUB_REF}" --limit 100 --json id,key,createdAt --jq '
+            map(select(.key | contains("-ccache-")))
+            | group_by(.key | sub("-[^-]+$"; ""))[]
+            | sort_by(.createdAt)[:-1][]
+            | "\(.id) \(.key)"
+          ' | while read -r id key; do
+            echo "Deleting ${key}"
+            gh cache delete "${id}"
+          done
