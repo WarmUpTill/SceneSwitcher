@@ -40,6 +40,7 @@
 #include <climits>
 #include <dirent.h>
 #include <unistd.h>
+#include "gnome-helpers.h"
 #include "kwin-helpers.h"
 
 namespace advss {
@@ -56,6 +57,8 @@ bool canGetIdleTime = false;
 static bool KWin = false;
 static FocusNotifier notifier;
 static QString KWinScriptObjectPath;
+
+static bool GnomeWayland = false;
 
 Display *disp()
 {
@@ -216,8 +219,39 @@ std::string getWindowName(Window window)
 	return windowTitle;
 }
 
+static std::vector<WindowInfo>
+convertGnomeWindows(const std::vector<GnomeWindow> &windows)
+{
+	std::vector<WindowInfo> result;
+	result.reserve(windows.size());
+	for (const auto &window : windows) {
+		if (window.title.empty()) {
+			continue;
+		}
+		WindowInfo info;
+		info.title = window.title;
+		info.focused = window.focused;
+		info.fullscreen = window.fullscreen;
+		info.maximized = window.maximized;
+		info.x = window.x;
+		info.y = window.y;
+		info.width = window.width;
+		info.height = window.height;
+		result.emplace_back(std::move(info));
+	}
+	return result;
+}
+
 std::vector<WindowInfo> GetWindows(const WindowQueryOptions &options)
 {
+	if (GnomeWayland) {
+		const auto windows =
+			getGnomeWindows(options.geometry || options.maximized);
+		if (windows) {
+			return convertGnomeWindows(*windows);
+		}
+	}
+
 	const std::string foregroundTitle = GetCurrentWindowTitle();
 	const auto topLevel = getTopLevelWindows();
 	auto display = disp();
@@ -301,6 +335,17 @@ std::vector<WindowInfo> GetWindows(const WindowQueryOptions &options)
 	return result;
 }
 
+static GnomeWindow
+getFocusedGnomeWindow(const std::vector<GnomeWindow> &windows)
+{
+	for (const auto &window : windows) {
+		if (window.focused) {
+			return window;
+		}
+	}
+	return {};
+}
+
 int getActiveWindow(Window *&window)
 {
 	if (!ewmhIsSupported()) {
@@ -327,6 +372,11 @@ std::string GetCurrentWindowTitle()
 	if (KWin) {
 		return FocusNotifier::getActiveWindowTitle();
 	}
+	if (GnomeWayland) {
+		if (const auto windows = getGnomeWindows()) {
+			return getFocusedGnomeWindow(*windows).title;
+		}
+	}
 
 	Window *data = 0;
 	if (getActiveWindow(data) != Success || !data) {
@@ -346,6 +396,11 @@ long getForegroundProcessPid()
 {
 	if (KWin) {
 		return FocusNotifier::getActiveWindowPID();
+	}
+	if (GnomeWayland) {
+		if (const auto windows = getGnomeWindows()) {
+			return getFocusedGnomeWindow(*windows).pid;
+		}
 	}
 
 	Window *window;
@@ -578,8 +633,43 @@ static void showWindowDetectionWarning(const char *messageId,
 	warnAboutWindowDetectionUnavailable = !checkbox->isChecked();
 }
 
+static void checkGnomeWindowDetection()
+{
+	// Delay the check as the extension might not be loaded yet if OBS is
+	// started automatically on login
+	AddFinishedLoadingStep([]() {
+		if (getGnomeWindows()) {
+			blog(LOG_INFO,
+			     "using GNOME \"Window Calls\" extension");
+			return;
+		}
+
+		blog(LOG_WARNING,
+		     "window detection limited to XWayland windows: GNOME "
+		     "\"Window Calls\" extension is not available");
+
+		if (!warnAboutWindowDetectionUnavailable) {
+			return;
+		}
+		if (qEnvironmentVariableIsSet("FLATPAK_ID")) {
+			showWindowDetectionWarning(
+				"AdvSceneSwitcher.gnome.flatpakExtensionWarning",
+				"flatpak override --user --talk-name=org.gnome.Shell com.obsproject.Studio");
+			return;
+		}
+		showWindowDetectionWarning(
+			"AdvSceneSwitcher.gnome.extensionWarning",
+			"https://extensions.gnome.org/extension/4724/window-calls/");
+	});
+}
+
 static void handleWindowDetectionUnavailable(bool hasX11)
 {
+	if (GnomeWayland) {
+		checkGnomeWindowDetection();
+		return;
+	}
+
 	if (hasX11 || KWin) {
 		return;
 	}
@@ -623,6 +713,7 @@ void PlatformInit()
 	} else {
 		blog(LOG_INFO, "not using KWin compat");
 	}
+	GnomeWayland = !KWin && isGnomeWaylandSession();
 
 	auto display = disp();
 	handleWindowDetectionUnavailable(display != nullptr);
