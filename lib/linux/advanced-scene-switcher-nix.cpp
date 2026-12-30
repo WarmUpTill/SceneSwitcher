@@ -7,9 +7,6 @@
 
 #include <obs-frontend-api.h>
 #include <QCheckBox>
-#include <QFontDatabase>
-#include <QGridLayout>
-#include <QLineEdit>
 #include <QMessageBox>
 
 #include <X11/Xlib.h>
@@ -608,23 +605,14 @@ static void showWindowDetectionWarning(const char *messageId,
 {
 	auto mainWindow =
 		static_cast<QWidget *>(obs_frontend_get_main_window());
+	QString message = obs_module_text(messageId);
+	if (command) {
+		message += QString("\n\n") + command;
+	}
 	QMessageBox msgBox(QMessageBox::Warning,
 			   obs_module_text("AdvSceneSwitcher.pluginName"),
-			   obs_module_text(messageId), QMessageBox::Ok,
-			   mainWindow);
-
-	if (command) {
-		auto commandLineEdit = new QLineEdit(command, &msgBox);
-		commandLineEdit->setReadOnly(true);
-		commandLineEdit->setFont(
-			QFontDatabase::systemFont(QFontDatabase::FixedFont));
-		commandLineEdit->setCursorPosition(0);
-		auto layout = qobject_cast<QGridLayout *>(msgBox.layout());
-		if (layout) {
-			layout->addWidget(commandLineEdit, layout->rowCount(),
-					  0, 1, layout->columnCount());
-		}
-	}
+			   message, QMessageBox::Ok, mainWindow);
+	msgBox.setTextInteractionFlags(Qt::TextSelectableByMouse);
 
 	auto checkbox = new QCheckBox(obs_module_text(
 		"AdvSceneSwitcher.flatpakWindowDetectionWarning.doNotShowAgain"));
