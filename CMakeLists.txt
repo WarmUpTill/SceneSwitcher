@@ -515,8 +515,9 @@ else()
                                                  "${X11_Xss_INCLUDE_PATH}")
   target_link_libraries(${LIB_NAME} PRIVATE ${X11_LIBRARIES})
 
-  target_sources(${LIB_NAME} PRIVATE lib/linux/advanced-scene-switcher-nix.cpp
-                                     lib/linux/kwin-helpers.cpp)
+  target_sources(
+    ${LIB_NAME} PRIVATE lib/linux/advanced-scene-switcher-nix.cpp
+                        lib/linux/gnome-helpers.cpp lib/linux/kwin-helpers.cpp)
 
   # Don't include irrelevant folders into sources archive
   list(APPEND CPACK_SOURCE_IGNORE_FILES "\\.deps/.*")
