@@ -515,47 +515,6 @@ else()
                                                  "${X11_Xss_INCLUDE_PATH}")
   target_link_libraries(${LIB_NAME} PRIVATE ${X11_LIBRARIES})
 
-  find_path(PROCPS_INCLUDE_DIR NAMES proc/procps.h)
-  find_path(PROCPS2_INCLUDE_DIR NAMES libproc2/pids.h)
-  if(PROCPS_INCLUDE_DIR)
-    message(STATUS "${PROJECT_NAME} using procps")
-    set(PROC_INCLUDE_DIR "${PROCPS_INCLUDE_DIR}")
-    target_compile_definitions(${LIB_NAME} PRIVATE PROCPS_AVAILABLE)
-    set(PROCESS_CONDITION_SUPPORTED 1)
-  endif()
-  if(PROCPS2_INCLUDE_DIR)
-    find_package(PkgConfig REQUIRED)
-    pkg_check_modules(libproc2 REQUIRED IMPORTED_TARGET libproc2)
-    set(PROC_INCLUDE_DIR "${PROCPS2_INCLUDE_DIR}")
-    target_compile_definitions(${LIB_NAME} PRIVATE PROCPS2_AVAILABLE)
-    set(PROCESS_CONDITION_SUPPORTED 1)
-
-    # Check if PIDS_VAL takes 4 arguments (old API, pre-4.0.5) or 3 (new API)
-    include(CheckCSourceCompiles)
-    set(CMAKE_REQUIRED_INCLUDES "${PROCPS2_INCLUDE_DIR}")
-    set(CMAKE_REQUIRED_LIBRARIES proc2)
-    check_c_source_compiles(
-      "
-      #include <libproc2/pids.h>
-      int main(void) {
-        struct pids_stack *s = 0;
-        struct pids_info *i = 0;
-        (void)PIDS_VAL(0, str, s, i);
-        return 0;
-      }
-    "
-      PROCPS2_PIDS_VAL_TAKES_INFO)
-    if(PROCPS2_PIDS_VAL_TAKES_INFO)
-      target_compile_definitions(${LIB_NAME} PRIVATE PROCPS2_USE_INFO)
-    endif()
-  endif()
-  if(NOT DEFINED PROCESS_CONDITION_SUPPORTED)
-    message(
-      WARNING
-        "found neither procps nor libproc2! Process condition will not be functional!"
-    )
-  endif()
-  target_include_directories(${LIB_NAME} PRIVATE "${PROC_INCLUDE_DIR}")
   target_sources(${LIB_NAME} PRIVATE lib/linux/advanced-scene-switcher-nix.cpp
                                      lib/linux/kwin-helpers.cpp)
 
