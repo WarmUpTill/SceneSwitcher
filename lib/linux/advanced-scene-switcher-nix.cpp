@@ -35,12 +35,6 @@
 #include <QStringList>
 #include <QRegularExpression>
 #include <QLibrary>
-#ifdef PROCPS_AVAILABLE
-#include <proc/readproc.h>
-#endif
-#ifdef PROCPS2_AVAILABLE
-#include <libproc2/pids.h>
-#endif
 #include <fstream>
 #include <sstream>
 #include <climits>
@@ -62,31 +56,6 @@ bool canGetIdleTime = false;
 static bool KWin = false;
 static FocusNotifier notifier;
 static QString KWinScriptObjectPath;
-
-static QLibrary *libprocps = nullptr;
-#ifdef PROCPS_AVAILABLE
-typedef PROCTAB *(*openproc_func)(int flags);
-typedef void (*closeproc_func)(PROCTAB *PT);
-typedef proc_t *(*readproc_func)(PROCTAB *__restrict const PT,
-				 proc_t *__restrict p);
-static openproc_func openproc_ = nullptr;
-static closeproc_func closeproc_ = nullptr;
-static readproc_func readproc_ = nullptr;
-#endif
-static bool libprocpsSupported = false;
-
-static QLibrary *libproc2 = nullptr;
-#ifdef PROCPS2_AVAILABLE
-typedef int (*procps_pids_new_func)(struct pids_info **info,
-				    enum pids_item *items, int numitems);
-typedef struct pids_stack *(*procps_pids_get_func)(struct pids_info *info,
-						   enum pids_fetch_type which);
-typedef int (*procps_pids_unref_func)(struct pids_info **info);
-static procps_pids_new_func procps_pids_new_ = nullptr;
-static procps_pids_get_func procps_pids_get_ = nullptr;
-static procps_pids_unref_func procps_pids_unref_ = nullptr;
-#endif
-static bool libprocps2Supported = false;
 
 Display *disp()
 {
@@ -373,63 +342,6 @@ std::string GetCurrentWindowTitle()
 	return name;
 }
 
-static void getProcessListProcps(QStringList &processes)
-{
-#ifdef PROCPS_AVAILABLE
-	PROCTAB *proc = openproc_(PROC_FILLSTAT);
-	proc_t proc_info;
-	memset(&proc_info, 0, sizeof(proc_info));
-	while (readproc_(proc, &proc_info) != NULL) {
-		QString procName(proc_info.cmd);
-		if (!procName.isEmpty() && !processes.contains(procName)) {
-			processes << procName;
-		}
-	}
-	closeproc_(proc);
-#endif
-}
-
-static void getProcessListProcps2(QStringList &processes)
-{
-#ifdef PROCPS2_AVAILABLE
-	struct pids_info *info = NULL;
-	struct pids_stack *stack;
-	enum pids_item Items[] = {
-		PIDS_CMD,
-	};
-
-	if (procps_pids_new_(&info, Items, sizeof(Items) / sizeof(Items[0])) <
-	    0) {
-		return;
-	}
-	while ((stack = procps_pids_get_(info, PIDS_FETCH_TASKS_ONLY))) {
-#ifdef PROCPS2_USE_INFO
-		auto cmd = PIDS_VAL(0, str, stack, info);
-#else
-		auto cmd = PIDS_VAL(0, str, stack);
-#endif
-		QString procName(cmd);
-		if (!procName.isEmpty() && !processes.contains(procName)) {
-			processes << procName;
-		}
-	}
-	procps_pids_unref_(&info);
-#endif
-}
-
-QStringList GetProcessList()
-{
-	QStringList processes;
-	if (libprocpsSupported) {
-		getProcessListProcps(processes);
-		return processes;
-	}
-	if (libprocps2Supported) {
-		getProcessListProcps2(processes);
-	}
-	return processes;
-}
-
 long getForegroundProcessPid()
 {
 	if (KWin) {
@@ -505,13 +417,12 @@ std::string GetForegroundProcessPath()
 	return getProcessPathFromPid(pid);
 }
 
-QStringList GetProcessPathsFromName(const QString &name)
+static std::vector<long> getPids()
 {
-	QStringList paths;
-	const std::string nameStr = name.toStdString();
+	std::vector<long> pids;
 	DIR *procDir = opendir("/proc");
 	if (!procDir) {
-		return paths;
+		return pids;
 	}
 
 	struct dirent *entry;
@@ -523,23 +434,37 @@ QStringList GetProcessPathsFromName(const QString &name)
 				break;
 			}
 		}
-		if (!isPid) {
+		if (isPid) {
+			pids.emplace_back(std::stol(entry->d_name));
+		}
+	}
+	closedir(procDir);
+	return pids;
+}
+
+QStringList GetProcessList()
+{
+	QStringList processes;
+	for (const auto pid : getPids()) {
+		const auto name =
+			QString::fromStdString(getProcNameFromPid(pid));
+		if (!name.isEmpty() && !processes.contains(name)) {
+			processes << name;
+		}
+	}
+	return processes;
+}
+
+QStringList GetProcessPathsFromName(const QString &name)
+{
+	QStringList paths;
+	const std::string nameStr = name.toStdString();
+	for (const auto pid : getPids()) {
+		if (getProcNameFromPid(pid) != nameStr) {
 			continue;
 		}
 
-		std::string pid = entry->d_name;
-		std::string commPath = "/proc/" + pid + "/comm";
-		std::ifstream commFile(commPath);
-		if (!commFile) {
-			continue;
-		}
-		std::string comm;
-		std::getline(commFile, comm);
-		if (comm != nameStr) {
-			continue;
-		}
-
-		std::string path = getProcessPathFromPid(std::stol(pid));
+		std::string path = getProcessPathFromPid(pid);
 		if (path.empty()) {
 			continue;
 		}
@@ -548,7 +473,6 @@ QStringList GetProcessPathsFromName(const QString &name)
 			paths.append(qPath);
 		}
 	}
-	closedir(procDir);
 	return paths;
 }
 
@@ -601,37 +525,6 @@ static void initXss()
 	int _;
 	canGetIdleTime = allocSSFunc && querySSFunc &&
 			 XQueryExtension(disp(), ScreenSaverName, &_, &_, &_);
-}
-
-static void initProcps()
-{
-#ifdef PROCPS_AVAILABLE
-	libprocps = new QLibrary("libprocps", nullptr);
-	openproc_ = (openproc_func)libprocps->resolve("openproc");
-	closeproc_ = (closeproc_func)libprocps->resolve("closeproc");
-	readproc_ = (readproc_func)libprocps->resolve("readproc");
-	if (openproc_ && closeproc_ && readproc_) {
-		libprocpsSupported = true;
-		blog(LOG_INFO, "libprocps symbols resolved successfully!");
-	}
-#endif
-}
-
-static void initProc2()
-{
-#ifdef PROCPS2_AVAILABLE
-	libproc2 = new QLibrary("libproc2", nullptr);
-	procps_pids_new_ =
-		(procps_pids_new_func)libproc2->resolve("procps_pids_new");
-	procps_pids_get_ =
-		(procps_pids_get_func)libproc2->resolve("procps_pids_get");
-	procps_pids_unref_ =
-		(procps_pids_unref_func)libproc2->resolve("procps_pids_unref");
-	if (procps_pids_new_ && procps_pids_get_ && procps_pids_unref_) {
-		libprocps2Supported = true;
-		blog(LOG_INFO, "libproc2 symbols resolved successfully!");
-	}
-#endif
 }
 
 int ignoreXerror(Display *d, XErrorEvent *e)
@@ -731,9 +624,6 @@ void PlatformInit()
 		blog(LOG_INFO, "not using KWin compat");
 	}
 
-	initProcps();
-	initProc2();
-
 	auto display = disp();
 	handleWindowDetectionUnavailable(display != nullptr);
 	if (!display) {
@@ -755,8 +645,6 @@ static void cleanupHelper(QLibrary *lib)
 void PlatformCleanup()
 {
 	cleanupHelper(libXssHandle);
-	cleanupHelper(libprocps);
-	cleanupHelper(libproc2);
 	cleanupDisplay();
 	XSetErrorHandler(NULL);
 	if (KWin && !KWinScriptObjectPath.isEmpty())
